@@ -1,0 +1,6 @@
+{
+  "_status": "STUB. Only navigation is translated; everything else falls back to English. Needs a native Kannada speaker.",
+  "lang": { "label": "ಭಾಷೆ", "choose": "ಭಾಷೆ ಆಯ್ಕೆಮಾಡಿ" },
+  "nav": { "label": "ಮುಖ್ಯ", "home": "ಮುಖಪುಟ", "stock": "ಸ್ಟಾಕ್", "khata": "ಖಾತೆ", "money": "ಹಣ" },
+  "common": { "demo": "ಡೆಮೊ", "back": "ಹಿಂದೆ", "close": "ಮುಚ್ಚಿ", "retry": "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ" }
+}

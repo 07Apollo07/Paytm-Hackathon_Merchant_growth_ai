@@ -1,0 +1,207 @@
+/*
+ * Paytm Saakh design tokens. Source of truth: docs/DESIGN.md §2–§4.
+ * Change DESIGN.md first, then this file. No colours outside this list.
+ * No dark mode for the merchant app (DESIGN.md §2).
+ */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* ---------- Raw Saakh tokens (DESIGN.md §2) ---------- */
+:root {
+  --saakh-navy: #002e6e;
+  --saakh-cyan: #00b9f1;
+  --saakh-cyan-tint: #e6f7fd;
+  --saakh-link: #0070a8;
+  --saakh-bg: #f4f7fb;
+  --saakh-surface: #ffffff;
+  --saakh-ink: #0b1a33;
+  --saakh-muted: #4a5b75;
+  --saakh-border: #e3e8f0;
+  --saakh-success: #137a4b;
+  --saakh-warning: #a15c00;
+  --saakh-danger: #b42318;
+
+  /* shadcn/ui semantic tokens (DESIGN.md §2, "shadcn/ui theme") */
+  --background: var(--saakh-bg);
+  --foreground: var(--saakh-ink);
+  --card: var(--saakh-surface);
+  --card-foreground: var(--saakh-ink);
+  --popover: var(--saakh-surface);
+  --popover-foreground: var(--saakh-ink);
+  --primary: var(--saakh-navy);
+  --primary-foreground: #ffffff;
+  --secondary: var(--saakh-cyan-tint);
+  --secondary-foreground: var(--saakh-navy);
+  --accent: var(--saakh-cyan);
+  --accent-foreground: var(--saakh-navy);
+  --muted: #eef2f7;
+  --muted-foreground: var(--saakh-muted);
+  --destructive: var(--saakh-danger);
+  --border: var(--saakh-border);
+  --input: #c2ccda;
+  --ring: var(--saakh-link);
+  --radius: 0.75rem;
+  --chart-1: var(--saakh-cyan);
+  --chart-2: var(--saakh-navy);
+  --chart-3: var(--saakh-success);
+  --chart-4: var(--saakh-warning);
+}
+
+@theme inline {
+  /* Colours */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-surface: var(--saakh-surface);
+
+  --color-saakh-navy: var(--saakh-navy);
+  --color-saakh-cyan: var(--saakh-cyan);
+  --color-saakh-cyan-tint: var(--saakh-cyan-tint);
+  --color-saakh-link: var(--saakh-link);
+  --color-saakh-ink: var(--saakh-ink);
+  --color-saakh-muted: var(--saakh-muted);
+  --color-saakh-success: var(--saakh-success);
+  --color-saakh-warning: var(--saakh-warning);
+  --color-saakh-danger: var(--saakh-danger);
+
+  /* Fonts: Inter first, then Devanagari / Kannada / Tamil (DESIGN.md §3) */
+  --font-sans: var(--font-inter), var(--font-devanagari), var(--font-kannada), var(--font-tamil),
+    ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+
+  /* Radius: 12px cards and buttons, 16px sheets, full for chips (DESIGN.md §4) */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
+
+  /* One subtle elevation (DESIGN.md §4) */
+  --shadow-card: 0 1px 2px rgb(11 26 51 / 0.08);
+}
+
+/* Type scale (DESIGN.md §3). Nothing under 12px on merchant screens. */
+@theme {
+  --text-display: 2rem;
+  --text-display--line-height: 2.375rem;
+  --text-display--font-weight: 700;
+  --text-h1: 1.375rem;
+  --text-h1--line-height: 1.75rem;
+  --text-h1--font-weight: 700;
+  --text-h2: 1.0625rem;
+  --text-h2--line-height: 1.5rem;
+  --text-h2--font-weight: 600;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.375rem;
+  --text-small: 0.8125rem;
+  --text-small--line-height: 1.125rem;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+  --text-caption--font-weight: 500;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    @apply font-sans;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-background text-body text-foreground antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  /* Fallback focus ring for anything that isn't a shadcn control (DESIGN.md §9). */
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--saakh-link);
+    outline-offset: 2px;
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Cards arrive top to bottom (DESIGN.md §6). CSS only: no JS on the critical path.
+ * Starts visible for reduced-motion users and never blocks taps. */
+@utility animate-arrive {
+  animation: saakh-arrive 240ms ease-out both;
+  animation-delay: calc(var(--arrive-index, 0) * 60ms);
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes saakh-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Changed stock rows after a bill is confirmed (DESIGN.md §6, "AnimatedContent"). */
+@utility animate-changed {
+  animation: saakh-changed 1200ms ease-out both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes saakh-changed {
+  from {
+    background-color: var(--saakh-cyan-tint);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+/* Tier reached: short badge scale, ≤ 300ms (DESIGN.md §6). */
+@utility animate-tier {
+  animation: saakh-tier 280ms ease-out both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes saakh-tier {
+  from {
+    transform: scale(0.85);
+  }
+  to {
+    transform: scale(1);
+  }
+}

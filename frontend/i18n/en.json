@@ -1,0 +1,430 @@
+{
+  "meta": {
+    "title": "Paytm Saakh",
+    "description": "Your business partner on Paytm: stock, khata, money and loans."
+  },
+  "common": {
+    "appName": "Paytm Saakh",
+    "demo": "Demo",
+    "demoTitle": "Demo data, not from Paytm",
+    "back": "Back",
+    "close": "Close",
+    "retry": "Try again",
+    "estimate": "Estimate",
+    "forecast": "Forecast",
+    "strong": "Strong",
+    "skipToContent": "Skip to main content",
+    "notNow": "Not now",
+    "edit": "Edit",
+    "done": "Done",
+    "save": "Save",
+    "listen": "Listen",
+    "stop": "Stop",
+    "newTab": "(opens in a new tab)"
+  },
+  "lang": {
+    "label": "Language",
+    "choose": "Choose language",
+    "names": {
+      "en": "English",
+      "mr": "मराठी",
+      "hi": "हिन्दी",
+      "kn": "ಕನ್ನಡ",
+      "ta": "தமிழ்"
+    }
+  },
+  "nav": {
+    "label": "Main",
+    "home": "Home",
+    "stock": "Stock",
+    "khata": "Khata",
+    "money": "Money"
+  },
+  "header": {
+    "greeting": "Shubh prabhat, {name}",
+    "location": "{area}, {city}",
+    "device": {
+      "working": "Soundbox working",
+      "needs_attention": "Soundbox needs attention",
+      "offline": "Soundbox offline"
+    },
+    "deviceLink": "Device health"
+  },
+  "errors": {
+    "generic": "We couldn't load this. Try again in a minute.",
+    "offers": "We couldn't load your offers. Try again in a minute.",
+    "action": "That didn't go through. Try again in a minute.",
+    "notAllowed": "This can't be done right now.",
+    "invalid": "Check the details and try again.",
+    "notFoundTitle": "We couldn't find that",
+    "notFoundBody": "It may be done already. Go back to Home.",
+    "goHome": "Go to Home"
+  },
+  "fakePayment": {
+    "title": "No payment received for {amount}",
+    "body": "A \"paid\" screen was shown at {time}, but your Soundbox heard nothing. Ask the customer to pay again.",
+    "ack": "I've seen this"
+  },
+  "brief": {
+    "title": "This morning",
+    "play": "Play",
+    "playLabel": "Play this morning's brief",
+    "salesUp": "Yesterday {amount} came in on Paytm, {pct}% more than a usual {weekday}",
+    "salesDown": "Yesterday {amount} came in on Paytm, {pct}% less than a usual {weekday}",
+    "lowStock": "{item} is running low: {qty} left",
+    "khata_one": "{count} customer owes you {amount}",
+    "khata_other": "{count} customers owe you {amount}",
+    "festival": "{festival} is {days} days away",
+    "expiry": "{items} expire in {days} days, try {pct}% off",
+    "tightWeek": "Next week looks tight"
+  },
+  "home": {
+    "title": "Home",
+    "todayCards": "Today",
+    "billLabel": "Bill to review",
+    "billPriceRise": "Price went up",
+    "billMissedScheme": "Scheme missed",
+    "billNoFlag": "Check and confirm",
+    "khataLabel": "Khata",
+    "khataOwed": "{amount} owed",
+    "khataCustomers_one": "{count} customer",
+    "khataCustomers_other": "{count} customers",
+    "reorderLabel": "{festival} order",
+    "reorderTitle": "Draft ready",
+    "reorderFor": "For {distributor}",
+    "forecastLabel": "Forecast",
+    "tightTitle": "Next week is tight",
+    "okTitle": "Next week looks fine",
+    "reasonRentBill": "Rent and a bill due",
+    "reasonBill": "A bill is due",
+    "loanLabel": "Loans",
+    "loanEligible_one": "Eligible for up to {amount} · {count} offer",
+    "loanEligible_other": "Eligible for up to {amount} · {count} offers",
+    "loanNotYet": "Not eligible yet · see how to get there"
+  },
+  "stock": {
+    "title": "Stock",
+    "listTitle": "Your stock, low stock first",
+    "item": "Item",
+    "onHand": "On hand",
+    "status": "Status",
+    "low": "Low stock",
+    "ok": "In stock",
+    "reorderAt": "Reorder at {level}",
+    "changed": "Updated from bill",
+    "addBill": "Add a bill",
+    "addBillHint": "Take a photo of a distributor bill. Saakh reads it; you confirm.",
+    "photoLabel": "Bill photo",
+    "photoPicked": "Photo ready. Saakh is reading it. Review the waiting bill for now.",
+    "billsWaiting": "Bills to review",
+    "billFrom": "{distributor} · {date}",
+    "review": "Review",
+    "expiringTitle": "Expiring soon",
+    "expiresIn": "Expires in {days} days",
+    "expiresToday": "Expires today",
+    "expiryDiscount": "Try {pct}% off",
+    "expiryTell": "Tell repeat customers",
+    "expiryTellHint": "Goes on WhatsApp to {count} customers who opted in, only after you tap.",
+    "expirySent": "Offer sent to repeat customers"
+  },
+  "bill": {
+    "title": "Review bill",
+    "photoAlt": "Bill photo from {distributor}",
+    "noPhoto": "Bill photo",
+    "dated_one": "Bill dated {date} · {count} item read",
+    "dated_other": "Bill dated {date} · {count} items read",
+    "check": "Check the lines, then confirm",
+    "priceRise": "Price went up:",
+    "priceRiseBody": "{item} costs {amount} more per {unit} than on your last bill.",
+    "missedScheme": "Scheme missed:",
+    "missedSchemeBody": "{item} are {scheme} free, but the {qty} free packs aren't on this bill.",
+    "linesTitle": "Lines on the bill",
+    "unclear": "Unclear: check the quantity",
+    "qtyLabel": "Quantity of {item}",
+    "lineCost": "{qty} × {cost}",
+    "confirm": "Confirm and update stock",
+    "confirmed": "Stock updated from this bill",
+    "alreadyReviewed": "This bill is already in your stock.",
+    "seeStock": "See stock"
+  },
+  "khata": {
+    "title": "Khata",
+    "owe": "Customers owe you",
+    "recovered": "{amount} came back this month",
+    "heard": "Heard:",
+    "savedSent": "Saved · WhatsApp confirmation sent to {name}",
+    "saved": "Saved",
+    "listTitle": "Who owes you",
+    "days_one": "{count} day",
+    "days_other": "{count} days",
+    "today": "Today",
+    "add": "Add udhaar",
+    "addHint": "Speak or type it. For example: Rahul, 450",
+    "customer": "Customer name",
+    "amount": "Amount in rupees",
+    "speak": "Speak udhaar",
+    "listening": "Listening… say the name, then the amount",
+    "voiceUnavailable": "Voice isn't available on this phone. Type it instead.",
+    "voiceUnclear": "We didn't catch that. Type it instead.",
+    "saveEntry": "Save udhaar",
+    "reminderTitle": "Reminder to {name}, ready to send",
+    "reminderBody": "Namaste {name} ji, {amount} is pending at {shop}. Pay easily with Paytm:",
+    "paymentLink": "payment link",
+    "weeklyLimit": "At most one reminder a week per customer",
+    "send": "Send reminder",
+    "sent": "Reminder sent to {name}",
+    "notOptedIn": "Not on WhatsApp reminders",
+    "nextReminder": "Next reminder from {date}",
+    "noDraft": "No reminders due today."
+  },
+  "reorder": {
+    "title": "{festival} order",
+    "intro": "{festival} is {days} days away. Check the packs, then send.",
+    "distributor": "Distributor",
+    "vpaOk": "Paytm UPI ID checked",
+    "linesTitle": "What to order",
+    "packs": "{packs} × {size}",
+    "total": "Estimated total",
+    "totalNote": "Estimate from your last bill prices. The distributor's bill is final.",
+    "send": "Send to distributor",
+    "sent": "Order sent to {distributor}",
+    "alreadySent": "This order went to {distributor}."
+  },
+  "money": {
+    "title": "Money",
+    "seeOffers": "See offers",
+    "cashflow": {
+      "title": "Next 7 days",
+      "sales": "Sales {amount}",
+      "bills": "Bills {amount}",
+      "inHand": "In hand {amount}",
+      "tight": "Tight day",
+      "ok": "OK",
+      "rent": "Rent due",
+      "distributor_bill": "Distributor bill due"
+    },
+    "pnl": {
+      "title": "Profit and loss",
+      "period": "{from} to {to}",
+      "source": "From your Paytm sales and bills",
+      "in": "Money in",
+      "out": "Money out",
+      "stock": "Stock value",
+      "categories": "By category",
+      "margin": "{pct}% margin",
+      "cashIncluded": "Includes {amount} cash sales you added",
+      "cashAdd": "Add cash sales",
+      "cashTitle": "Add cash sales",
+      "cashHint": "Paytm doesn't see cash. Add it so your profit is right.",
+      "cashLabel": "Cash sales in this period, in rupees",
+      "cashSaved": "Cash sales added"
+    },
+    "eligibility": {
+      "title": "Loan eligibility",
+      "upTo": "You're eligible for up to",
+      "nextLevel": "Next level {amount}",
+      "checked": "{lenders} lending partners checked · {offers} offers match",
+      "meterLabel": "Eligibility today, out of the next level"
+    },
+    "reasons": {
+      "title": "Why this amount",
+      "steady_daily_sales": "Paytm sales on {value} of the last 30 days",
+      "months_on_paytm": "{value} months of Paytm history",
+      "khata_recovery": "{value}% of khata money comes back",
+      "digital_share": "{value}% of your sales are on Paytm",
+      "bill_regularity": "Bills paid on time {value}% of the time"
+    },
+    "nudge": {
+      "title": "Reach offers up to {amount}",
+      "body": "Take {amount} more a day on your Paytm QR or Soundbox for about {weeks} weeks.",
+      "note": "Estimate, based on similar shops near you",
+      "progress": "Progress to the next level"
+    },
+    "credit": {
+      "title": "Credit health",
+      "good": "Your credit health is good",
+      "fair": "Your credit health is fair",
+      "building": "You're building your credit health",
+      "improve": "What helps",
+      "pay_bills_on_time": "Pay distributor bills on time",
+      "more_qr_payments": "Take more payments on your Paytm QR",
+      "recover_khata": "Collect khata on time",
+      "keep_soundbox_on": "Keep your Soundbox on"
+    },
+    "consentLink": "What Saakh reads"
+  },
+  "offers": {
+    "title": "Your loan offers",
+    "sorted": "Sorted by lowest APR. Saakh doesn't recommend a lender.",
+    "listTitle": "Offers that match",
+    "upTo": "Up to {amount}",
+    "term": "Term",
+    "termDays": "{n} days",
+    "termMonths": "{n} months",
+    "apr": "APR",
+    "aprValue": "{apr}%",
+    "repayment": "Repayment",
+    "per": {
+      "day": "{amount} a day",
+      "week": "{amount} a week",
+      "month": "{amount} a month"
+    },
+    "penal": "Penal charges",
+    "kfs": "Key Fact Statement",
+    "details": "See details",
+    "continue": "Continue with {lender}",
+    "didntMatch": "Didn't match",
+    "reason": {
+      "months_on_paytm": "{lender}: needs {need} months on Paytm (you have {have})",
+      "min_daily_sales": "{lender}: needs {amount} in Paytm sales a day",
+      "category_not_served": "{lender}: doesn't lend to your type of shop"
+    },
+    "footer": "Picking an offer takes you to that lending partner's own journey. Whether to take a loan is your choice.",
+    "none": "No offers match today.",
+    "detailTitle": "Offer details",
+    "handedOff": "You chose to continue with {lender}."
+  },
+  "borrowing": {
+    "title": "Check before you borrow",
+    "body": "This repayment is {pct}% of what you usually take in a day."
+  },
+  "handoff": {
+    "title": "You're continuing with {lender}",
+    "body": "Saakh doesn't take part in the loan. {lender}'s own journey opens next.",
+    "continue": "Continue",
+    "done": "Opened {lender}'s journey"
+  },
+  "notEligible": {
+    "title": "Not eligible yet",
+    "history": "You have {have} months of Paytm history. Our lending partners need at least {need} months.",
+    "lowDigital": "More of your sales need to come through Paytm.",
+    "whatToDo": "Keep taking payments on your Paytm QR. Saakh will tell you as soon as offers open up.",
+    "checkAgain": "Saakh checks again on {date}",
+    "progressLabel": "Your progress",
+    "progress": "{have} of {need} months on Paytm",
+    "alerts": "Turn on alerts",
+    "alertsOn": "Alerts are on",
+    "howTo": "How to get there?",
+    "howToBody": "Ask regular customers to pay by QR instead of cash. Steady daily payments on Paytm count the most."
+  },
+  "consent": {
+    "title": "What Saakh reads",
+    "intro": "Saakh reads only what it needs. You can turn any of these off at any time.",
+    "payments": "Your Paytm payments, to show sales and catch fake payment screens.",
+    "khata": "Your khata, to remind customers who agreed to reminders.",
+    "credit": "Your sales history, to check loan eligibility with lending partners.",
+    "seasonal": "Festival dates and local news, to suggest what to stock.",
+    "revoke": "To turn one off, ask Saakh or open Settings.",
+    "agree": "I agree"
+  },
+  "device": {
+    "title": "Device",
+    "soundbox": "Soundbox",
+    "edc": "Card machine",
+    "battery": "Battery {pct}%",
+    "network": {
+      "good": "Network good",
+      "weak": "Network weak",
+      "none": "No network"
+    },
+    "announcements": {
+      "on": "Announcements on",
+      "silent": "Announcements silent"
+    },
+    "volume": "Volume {pct}%",
+    "lastPayment": "Last payment announced: {amount} at {time}",
+    "fixTitle": "If it goes quiet",
+    "steps": {
+      "volume_up": "Press + until you hear a beep.",
+      "charge": "Charge it for 30 minutes.",
+      "move_near_window": "Move it near a window for better network.",
+      "restart": "Hold the power button for 5 seconds."
+    },
+    "fixNow": "Fix now",
+    "callMe": "Call me",
+    "callRequested": "Request noted. A Paytm person will call you.",
+    "value": {
+      "title": "Paytm this month",
+      "sales": "{amount} came in through your Soundbox",
+      "payments": "{count} payments",
+      "effect": "This raised your loan eligibility by {amount}"
+    }
+  },
+  "soundbox": {
+    "title": "Soundbox",
+    "screen": "Soundbox screen",
+    "speaking": "Speaking",
+    "ready": "Ready",
+    "paid": "Received {amount} on Paytm",
+    "fake": "No payment received for {amount}",
+    "playBrief": "Play morning brief",
+    "log": "Event log",
+    "said": "What it said"
+  },
+  "whatsapp": {
+    "title": "Paytm Saakh",
+    "subtitle": "{name} · {kind}, {area}",
+    "banner": "Today · conversation in {lang}, shown in English",
+    "voice": "Voice note, {sec} seconds",
+    "playVoice": "Play voice note",
+    "input": "Type or hold mic to speak",
+    "mic": "Hold to speak",
+    "you": "You",
+    "saakh": "Saakh"
+  },
+  "console": {
+    "title": "Saakh ops console",
+    "subtitle": "Paytm merchant partner · demo data, {count} synthetic merchants",
+    "period": "Last {days} days",
+    "export": "Export",
+    "kpis": {
+      "label": "Key numbers",
+      "merchants": "Merchants watched",
+      "merchantsSub": "{count} segments",
+      "khata": "Khata money recovered",
+      "khataSub": "this month, all merchants",
+      "billAlerts": "Bill price alerts",
+      "billAlertsSub": "price rises and missed schemes",
+      "devices": "Devices revived",
+      "devicesSub": "silent devices back in use",
+      "offers": "Offers handed to lenders",
+      "offersSub": "merchant chose to continue",
+      "pct": "{value}%",
+      "pts": "+{value} pts"
+    },
+    "segments": {
+      "title": "By segment",
+      "segment": "Segment",
+      "device": "Device",
+      "merchants": "Merchants",
+      "avgSales": "Avg daily sales",
+      "digitalShare": "Digital share",
+      "offersViewed": "Offers viewed"
+    },
+    "cases": {
+      "title": "Needs a person",
+      "open_case": "Open case",
+      "call_merchant": "Call merchant",
+      "urgent": "Urgent",
+      "opened": "Case opened"
+    },
+    "safety": {
+      "title": "AI safety",
+      "builtWith": "Built with LiteLLM gateway · Langfuse evals",
+      "guardrails": "Guardrail actions today",
+      "guardrailsSub": "PII masked, injections blocked",
+      "numbers": "Invented numbers caught",
+      "numbersSub": "number guard; template used instead",
+      "evals": "Eval pass rate, last run",
+      "evalsSub": "intent, translation, numbers",
+      "mcp": "MCP tool calls",
+      "mcpSub": "all read-only; none move money",
+      "eventsTitle": "Recent guardrail events",
+      "outcome": {
+        "masked": "Masked",
+        "rejected": "Rejected, template used",
+        "blocked": "Blocked"
+      }
+    }
+  }
+}
