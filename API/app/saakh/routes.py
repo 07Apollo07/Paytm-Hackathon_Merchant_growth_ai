@@ -183,7 +183,8 @@ def stock(merchant_id: str):
         items = [M.StockItem(id=s["id"], name=s["name"], category=s["category"], unit=s["unit"],
                              qtyOnHand=s["qty_on_hand"], reorderLevel=s["reorder_level"],
                              lowStock=s["qty_on_hand"] < s["reorder_level"], arrivingQty=arriving.get(s["id"], 0),
-                             expiresInDays=eng.days_to(s["expiry_date"], t), changed=s["id"] in changed)
+                             expiresInDays=eng.days_to(s["expiry_date"], t), changed=s["id"] in changed,
+                             barcode=s["gs1_barcode"])
                  for s in eng.stock_rows(c, shop["shop_id"])]
         items.sort(key=lambda i: (not i.lowStock, i.name))
         view = M.StockView(
@@ -283,6 +284,55 @@ def expiry_offer(item_id: str):
               {"stockItemId": item_id, "expiryDate": s["expiry_date"], "discountPct": x["discount"],
                "customers": x["optedIn"]})
     return env(M.Ok(id=item_id))
+
+
+# ====================================================================== checkout (barcode cart)
+
+def priced_cart_model(p: dict) -> M.CartView:
+    return M.CartView(
+        lines=[M.PricedLine(barcode=x["barcode"], stockItemId=x["item"]["id"] if x["item"] else None,
+                            name=x["item"]["name"] if x["item"] else None, unit=x["item"]["unit"] if x["item"] else None,
+                            qty=x["qty"], unitPrice=money(x["unit_paise"]), lineTotal=money(x["total_paise"]),
+                            qtyOnHand=x["item"]["qty_on_hand"] if x["item"] else None, warning=x["warning"])
+               for x in p["lines"]],
+        total=money(p["total_paise"]), unknownBarcodes=p["unknown"])
+
+
+def sale_model(r: dict) -> M.SaleResult:
+    return M.SaleResult(billId=r["bill_id"], total=money(r["total_paise"]), warnings=r["warnings"],
+                        items=[M.SoldItem(stockItemId=i["id"], name=i["name"], qtyOnHand=i["qty_on_hand"],
+                                          lowStock=i["low"]) for i in r["items"]])
+
+
+@router.post("/merchants/{merchant_id}/cart/price", response_model=E[M.CartView], tags=["Saakh"])
+def price_cart(merchant_id: str, body: M.CartPriceBody):
+    """Scanned barcodes → priced lines and total (shelf price). Read only."""
+    with tx() as c:
+        shop = shop_of(c, merchant_id)
+        return env(priced_cart_model(eng.price_cart(c, shop["shop_id"], [(x.barcode, x.qty) for x in body.lines])))
+
+
+@router.post("/merchants/{merchant_id}/sales", response_model=E[M.SaleResult], tags=["Saakh"])
+def record_sale(merchant_id: str, body: M.SaleBody):
+    """Check out a cart: bill + stock out (+ khata). Saakh records how the customer paid; it moves no money.
+    409 = this cartId was already checked out; 422 = unknown item, or khata without a customer."""
+    try:
+        with tx() as c:
+            shop = shop_of(c, merchant_id)
+            r = eng.record_sale(c, shop, body.cartId, [(x.stockItemId, x.qty) for x in body.lines],
+                                body.paymentMode, body.customerId, body.source)
+    except eng.SaleError as err:
+        raise HTTPException(err.status, str(err))
+    return env(sale_model(r))
+
+
+@router.get("/merchants/{merchant_id}/customers", response_model=E[list[M.CustomerSummary]], tags=["Saakh"])
+def customers(merchant_id: str):
+    with tx() as c:
+        shop = shop_of(c, merchant_id)
+        rows = all_(c, "SELECT id, name, whatsapp_opt_in FROM customers WHERE shop_id = :s ORDER BY name",
+                    s=shop["shop_id"])
+    return env([M.CustomerSummary(id=r["id"], name=r["name"], optedIn=bool(r["whatsapp_opt_in"])) for r in rows])
 
 
 # ====================================================================== khata
@@ -747,6 +797,20 @@ def console(days: int = Query(30, ge=1, le=180)):
                            devicesRevivedPct=round(revived / len(silent_evs) * 100) if silent_evs else 0,
                            offersHandedOff=handed),
         segments=segs, cases=cases,
-        # Agents and guardrails aren't wired yet: real zeros, not invented numbers.
-        safety=M.ConsoleSafety(guardrailActions=0, inventedNumbersCaught=0, evalPassRatePct=None, mcpToolCalls=0,
-                               events=[])))
+        safety=_safety(since)))
+
+
+def _safety(since: str) -> M.ConsoleSafety:
+    """AI-safety panel from the agent_run events app/agents writes. Evals (Langfuse) aren't wired: null."""
+    with tx() as c:
+        runs = [json.loads(r["payload"]) | {"id": r["id"]} for r in all_(
+            c, "SELECT id, payload FROM events WHERE type = 'agent_run' AND occurred_at >= :a "
+               "ORDER BY occurred_at DESC", a=since)]
+    caught = [r for r in runs if r.get("reason") == "guardrail"]
+    return M.ConsoleSafety(
+        guardrailActions=len(caught),
+        inventedNumbersCaught=sum(len(r.get("invented") or []) for r in runs),
+        evalPassRatePct=None, mcpToolCalls=sum(r.get("toolCalls") or 0 for r in runs),
+        events=[M.SafetyEvent(id=r["id"], outcome="rejected", text=f"{r['agent']}: " + "; ".join(
+            [f"number not from code: {n:g}" for n in r.get("invented") or []] + list(r.get("banned") or [])))
+            for r in caught[:5]])

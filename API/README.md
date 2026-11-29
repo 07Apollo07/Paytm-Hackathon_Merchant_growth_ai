@@ -7,7 +7,8 @@ One FastAPI app, one container:
 | `/paytm/...` | **Paytm Payments API mock.** Same paths and `{head, body}` envelope as [Paytm's API docs](https://www.paytmpayments.com/docs/api/initiate-transaction-api), backed by the `backup_paytm_*` tables. No checksum is verified. |
 | `/mcp/paytm` | **Paytm MCP server mock.** The 24 tools of [Paytm's MCP server](https://www.paytmpayments.com/docs/mcp-server-overview), streamable HTTP. |
 | `/api/...` | **Saakh API** for the frontend: one GET per screen plus action POSTs. Contract: `app/saakh/models.py`; endpoint table in `frontend/README.md`. Responses are `{data, source}`; money is a rupee string. |
-| `/mcp/saakh` | Saakh tools for the agents (next) |
+| `/api/ai/...` | **AI agents** (LangChain → LiteLLM). Each answers even with AI off, from a rule/template fallback. See [AI agents](#ai-agents). |
+| `/mcp/saakh` | Saakh tools for the agents over MCP (next; today agents call them in-process) |
 | `/docs` | OpenAPI docs for everything above |
 | `/health`, `POST /demo/reset` | Status; rebuild the database and restart the demo clock |
 
@@ -37,6 +38,13 @@ The database lives in the `api_data` volume and is seeded on first start (~30–
 | `PUBLIC_BASE_URL` | `http://localhost:8000` | Used in payment-link and export URLs |
 | `SEED_IF_MISSING` | `true` | Seed the database on startup if the file is missing |
 | `SEED_MERCHANTS` | `10` | Merchants to seed (max 50), each with 2 years of data |
+| `LLM_BASE_URL` | empty (AI off) | LiteLLM's OpenAI-compatible URL, e.g. `http://localhost:9002/v1`. Empty = every agent uses its fallback |
+| `LLM_API_KEY` | empty | A LiteLLM virtual key |
+| `LLM_MODEL` / `LLM_MODEL_FAST` / `LLM_MODEL_VISION` | `saakh-chat` / = chat / = chat | LiteLLM model aliases (create them in the LiteLLM UI, with provider fallbacks) |
+| `LLM_TIMEOUT_S` | `12` | Per call; a ReAct run gets twice this. Then the fallback answers |
+| `PAYTM_MCP_URL` | `internal` | Where agents reach the Paytm MCP: `internal` = in-process; or a URL (this app's `/mcp/paytm/`, a LiteLLM MCP gateway, a real Paytm MCP) |
+
+Local runs read `API/.env` (copy `API/.env.example`); real environment variables win.
 
 ## Paytm API mock
 
@@ -91,6 +99,38 @@ mcp_servers:
     transport: "http"
 ```
 
+## AI agents
+
+Rule for every agent: **code computes, the model phrases, guardrails check, a template catches failures.**
+Models are reached only through LangChain's `ChatOpenAI` pointed at LiteLLM (`app/agents/llm.py`); LiteLLM
+does provider routing, fallbacks and Langfuse logging.
+
+| Agent | Status | Endpoint (`/api/ai/...`) | How it works |
+| --- | --- | --- | --- |
+| `money_coach` | **ReAct, done** | `POST merchants/{id}/ask` → `CoachReply` | LangChain `create_agent` with read-only **Paytm MCP tools** (orders, settlements, refunds, links, subscriptions, VPA) and Saakh tools (offers, P&L, cash flow, khata, stock, device, reorder). Returns a `CoachAnswer` (structured output: `answer`, `topic`, `screen`). |
+| `checkout_agent` | **ReAct, done** | `POST merchants/{id}/checkout` → `CheckoutResult` | Barcode cart checkout. Tools: `lookup_barcode`, `stock_levels`, `find_customer`. Returns a `CheckoutPlan` (payment mode, customer, warnings, reply) with **no lines**; code checks the customer belongs to the shop and records the sale through the same step as the Checkout button (`engines.record_sale`). Anything unclear → nothing recorded. |
+| `stock_photo_reader` | **structured output, done** | `POST merchants/{id}/stock-in/photo` → `BillPhotoResult` | Photo of the goods → items picked from the shop's own stock list with counts; code drops unknown ids, prices at the last purchase rate, marks low confidence unclear, saves a pending bill for review. 503 when nothing was read. |
+| `brief_narrator` | first pass, to rework | `GET merchants/{id}/brief` | One call phrasing the morning brief |
+| `khata_listener` | first pass, to rework | `POST merchants/{id}/khata/parse` | Structured output, checked by rules; regex fallback |
+| `bill_reader` | first pass, to rework | `POST merchants/{id}/purchase-bills/photo` | Vision structured output → pending bill for review |
+| `device_doctor` | first pass, to rework | `POST merchants/{id}/device/doctor` | Rules pick the step and raise the ticket; model explains |
+| | | `GET status` | AI on/off, LiteLLM reachable, model aliases |
+
+**Paytm MCP for agents** (`app/agents/mcp_tools.py`): the MCP 2.x `Client` connects to `app/paytm_mcp.py`
+in-process (or to `PAYTM_MCP_URL`), lists the tools and wraps each as a LangChain tool. `mid` is removed
+from every schema and filled in with the merchant being served. Only the read-only tools (`READ_ONLY`)
+are handed out; money-moving tools need a merchant-approval step first. (`langchain-mcp-adapters` isn't
+used: it pins `mcp<2`.)
+
+**Guardrails** (`app/agents/guard.py`): every number in a reply must appear in the tool results, the facts
+code passed in, or the merchant's words (Indian digit scripts and `1,25,000` grouping are normalised;
+rounding a code figure to the nearest 100/1,000 is allowed). Banned phrases: recommended/best offer,
+"rejected", loan promises, claims of moving money. A failed check returns the fallback.
+
+**Logging:** every run writes an `events` row (`source='system'`, `type='agent_run'`: agent, source,
+fallback reason, model, latency, tools used, invented numbers). `/api/console` counts them for the
+AI-safety panel. Eval pass rate stays null until Langfuse evals exist.
+
 ## Layout
 
 ```
@@ -102,6 +142,10 @@ app/db.py             SQLite via SQLAlchemy Core (plain SQL)
 app/paytm_mock/       envelope.py (head/body, amounts), service.py (logic), routes.py (paths)
 app/paytm_client.py   async client for the Paytm API (mock now, real later)
 app/paytm_mcp.py      the 24 MCP tools, calling paytm_client
+app/agents/           AI agents: llm.py (ChatOpenAI → LiteLLM), runtime.py (react/say/extract + fallback +
+                      logging), guard.py, mcp_tools.py (Paytm MCP → LangChain), tools.py (Saakh tools),
+                      one file per agent, routes.py (/api/ai)
 db/schema.sql         canonical schema         seeding/   synthetic data
-tests/                pytest (Paytm mock, Paytm MCP over HTTP, Saakh API views + actions)
+tests/                pytest (Paytm mock, Paytm MCP over HTTP, Saakh API views + actions, agents with
+                      AI off and with a scripted fake model)
 ```

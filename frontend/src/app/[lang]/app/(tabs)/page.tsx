@@ -1,12 +1,14 @@
 import type { Metadata } from "next"
+import Link from "next/link"
 import { Suspense } from "react"
-import { CalendarClockIcon, NotebookPenIcon, PackageCheckIcon, ReceiptTextIcon } from "lucide-react"
+import { CalendarClockIcon, ScanBarcodeIcon, NotebookPenIcon, PackageCheckIcon, ReceiptTextIcon } from "lucide-react"
 import { ShopHeader, ShopHeaderSkeleton } from "@/components/layout/shop-header"
 import { FakePaymentAlert } from "@/components/saakh/fake-payment-alert"
 import { LoanModuleCard } from "@/components/saakh/loan-module-card"
 import { MorningBrief } from "@/components/saakh/morning-brief"
 import { TopCard } from "@/components/saakh/top-card"
 import { ErrorState } from "@/components/saakh/error-state"
+import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { getHome } from "@/lib/api/queries"
 import { formatINR } from "@/lib/format"
@@ -45,6 +47,11 @@ async function Home() {
         ))}
 
         <MorningBrief items={home.brief} source={source} />
+
+        <Link href={`${app}/checkout`} className={buttonVariants({ size: "lg", className: "w-full" })}>
+          <ScanBarcodeIcon aria-hidden="true" />
+          {t("stock.checkout")}
+        </Link>
 
         <section aria-labelledby="today-heading">
           <h2 id="today-heading" className="sr-only">

@@ -127,7 +127,15 @@
     "expiryDiscount": "Try {pct}% off",
     "expiryTell": "Tell repeat customers",
     "expiryTellHint": "Goes on WhatsApp to {count} customers who opted in, only after you tap.",
-    "expirySent": "Offer sent to repeat customers"
+    "expirySent": "Offer sent to repeat customers",
+    "addStock": "Add stock",
+    "photoProducts": "Photo of the goods",
+    "photoReceipt": "Distributor receipt",
+    "addStockHint": "Take a photo. Saakh reads it into a list; you check it before stock goes up.",
+    "reading": "Saakh is reading the photo…",
+    "photoUnreadable": "Saakh couldn't read that photo. Try the distributor receipt, or add items on the bill screen.",
+    "checkout": "Checkout",
+    "barcodes": "Demo barcodes"
   },
   "bill": {
     "title": "Review bill",
@@ -459,5 +467,54 @@
       "gateway": "Payment gateway",
       "multi": "Several devices"
     }
+  },
+  "checkout": {
+    "title": "Checkout",
+    "scanHint": "Point the camera at a barcode. Each scan adds one.",
+    "cameraUnavailable": "The camera isn't available here (it needs HTTPS or localhost, and permission). Type the barcode or pick the item below.",
+    "typeBarcode": "Barcode",
+    "add": "Add",
+    "pickFromStock": "Or pick from your stock",
+    "pickPlaceholder": "Choose an item",
+    "empty": "Scan an item to start.",
+    "unknown": "Not in your stock",
+    "remove": "Remove",
+    "removeUnknown": "Remove items that aren't in your stock to check out.",
+    "qty": "Quantity",
+    "total": "Total",
+    "warningBelowZero": "More than your stock shows ({qty} left). Stock will go to 0.",
+    "warningLowAfter": "Will be low after this sale ({qty} left).",
+    "paidBy": "Paid by",
+    "mode": {
+      "cash": "Cash",
+      "paytm_upi": "Paytm",
+      "card": "Card",
+      "other_upi": "Other UPI",
+      "khata": "Khata"
+    },
+    "customer": "Customer",
+    "customerPlaceholder": "Choose a customer",
+    "checkoutButton": "Checkout",
+    "note": "Tell Saakh (optional)",
+    "notePlaceholder": "e.g. Rahul, udhaar",
+    "speak": "Speak",
+    "listening": "Listening…",
+    "agentButton": "Let Saakh check out",
+    "working": "Checking out…",
+    "saleRecorded": "Sale recorded. Stock updated.",
+    "agentDidNot": "Saakh didn't check out. Finish with the Checkout button.",
+    "agentWarn": {
+      "unknown_barcode": "Some items aren't in your stock.",
+      "customer_not_found": "Saakh couldn't find that customer.",
+      "payment_unclear": "Saakh couldn't tell how the customer paid.",
+      "stock_below_zero": "Some items sold more than your stock showed.",
+      "low_stock_after_sale": "Some items are now low."
+    },
+    "alreadyDone": "This cart was already checked out."
+  },
+  "barcodes": {
+    "title": "Demo barcodes",
+    "hint": "Scan these on the Checkout screen. Demo codes, printed as Code 128.",
+    "none": "No items with barcodes."
   }
 }

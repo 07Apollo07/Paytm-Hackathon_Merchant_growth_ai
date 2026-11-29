@@ -53,6 +53,8 @@ said no (e.g. one reminder a week) and shows as "not allowed".
 | WhatsApp | `/merchants/{id}/whatsapp` |
 | Console | `/console?days=30` |
 | Profile (merchant list) | `/merchants` |
+| Checkout (`/app/checkout`) | `/merchants/{id}/stock` (pick list), `/merchants/{id}/customers` |
+| Demo barcodes (`/app/barcodes`) | `/merchants/{id}/stock` (rendered as Code 128) |
 
 | Action | POST |
 | --- | --- |
@@ -65,3 +67,7 @@ said no (e.g. one reminder a week) and shows as "not allowed".
 | Cash sales | `/merchants/{id}/cash-sales` `{amount}` |
 | Hand off to lender | `/loan-offers/{offerId}/handoff` |
 | Eligibility alerts | `/merchants/{id}/eligibility-alerts` |
+| Price the cart | `/merchants/{id}/cart/price` `{lines: [{barcode, qty}]}` → `CartView` (read only) |
+| Check out (agent) | `/ai/merchants/{id}/checkout` `{cartId, lines: [{barcode, qty}], note?, language?}` → `CheckoutResult`; `sale: null` = nothing recorded |
+| Stock-in photo | `/ai/merchants/{id}/stock-in/photo` (goods) or `/ai/merchants/{id}/purchase-bills/photo` (receipt) `{imageBase64, mimeType}` → `BillPhotoResult` → open `/bills/{billId}`; 503 = couldn't read |
+| Check out (button) | `/merchants/{id}/sales` `{cartId, lines: [{stockItemId, qty}], paymentMode, customerId?}` → `SaleResult`; 409 = cart already checked out |

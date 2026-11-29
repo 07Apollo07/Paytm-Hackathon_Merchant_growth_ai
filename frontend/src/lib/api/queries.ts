@@ -7,6 +7,7 @@ import "server-only"
 import type {
   BillReviewView,
   ConsoleView,
+  CustomerSummary,
   DeviceView,
   HomeView,
   KhataView,
@@ -28,6 +29,7 @@ async function m(path: string): Promise<string> {
 export const getMerchants = () => apiGet<MerchantSummary[]>("/merchants")
 export const getHome = async () => apiGet<HomeView>(await m("/home"))
 export const getStock = async () => apiGet<StockView>(await m("/stock"))
+export const getCustomers = async () => apiGet<CustomerSummary[]>(await m("/customers"))
 export const getBill = (billId: string) => apiGet<BillReviewView>(`/purchase-bills/${encodeURIComponent(billId)}`)
 export const getKhata = async () => apiGet<KhataView>(await m("/khata"))
 export const getReorder = async () => apiGet<ReorderView>(await m("/reorder-draft"))

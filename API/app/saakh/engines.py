@@ -14,7 +14,7 @@ from sqlalchemy import Connection
 
 from .. import clock
 from ..db import all_, insert, new_id, one, scalar, update
-from .core import d, last_festival, months_between, next_festival, paytm_daily  # noqa: F401 (re-exported)
+from .core import d, event, last_festival, months_between, next_festival, paytm_daily  # noqa: F401 (re-exported)
 
 BORROWING_FLAG_PCT = 25          # repayment above this share of daily Paytm income triggers the check
 NUDGE_WEEKS = 3                  # the 30-day average needs about 3 weeks of higher sales to move
@@ -39,6 +39,102 @@ def pending_bill_qty(conn: Connection, shop_id: str) -> dict[str, int]:
                          JOIN purchase_bills b ON b.id = i.purchase_bill_id
                          WHERE b.shop_id = :s AND b.status = 'pending_review' GROUP BY i.stock_item_id""", s=shop_id)
     return {r["stock_item_id"]: r["q"] for r in rows if r["stock_item_id"]}
+
+
+# ====================================================================== checkout (barcode cart)
+
+def _cart_warning(item: dict, qty: int) -> str | None:
+    if qty > item["qty_on_hand"]:
+        return "stock_below_zero"
+    if item["qty_on_hand"] - qty < item["reorder_level"]:
+        return "low_stock_after_sale"
+    return None
+
+
+def price_cart(conn: Connection, shop_id: str, lines: list[tuple[str, int]]) -> dict:
+    """Barcodes → priced lines at the shelf price. Duplicates merge in first-scanned order."""
+    merged: dict[str, int] = {}
+    for code, qty in lines:
+        merged[code] = merged.get(code, 0) + qty
+    by_code = {r["gs1_barcode"]: r for r in all_(conn, "SELECT * FROM stock_items WHERE shop_id = :s "
+                                                       "AND gs1_barcode IS NOT NULL", s=shop_id)}
+    out, unknown = [], []
+    for code, qty in merged.items():
+        item = by_code.get(code)
+        if not item:
+            unknown.append(code)
+        price = item["selling_price_paise"] if item else None
+        out.append({"barcode": code, "item": item, "qty": qty, "unit_paise": price,
+                    "total_paise": price * qty if item else None,
+                    "warning": _cart_warning(item, qty) if item else "unknown_barcode"})
+    return {"lines": out, "total_paise": sum(x["total_paise"] or 0 for x in out), "unknown": unknown}
+
+
+class SaleError(Exception):
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status = status
+
+
+def record_sale(conn: Connection, shop: dict, cart_id: str, lines: list[tuple[str, int]], mode: str,
+                customer_id: str | None, source: str) -> dict:
+    """The one sale step (Checkout button and checkout agent). Writes bill, items, stock OUT, khata.
+    Over-selling floors stock at 0 with an ADJUST for the gap, so qty_on_hand == SUM(movements)."""
+    shop_id = shop["shop_id"]
+    for ev in all_(conn, "SELECT payload FROM events WHERE shop_id = :s AND type = 'sale_recorded'", s=shop_id):
+        if json.loads(ev["payload"] or "{}").get("cartId") == cart_id:
+            raise SaleError(409, "this cart was already checked out")
+    merged: dict[str, int] = {}
+    for item_id, qty in lines:
+        merged[item_id] = merged.get(item_id, 0) + qty
+    items = {r["id"]: r for r in all_(conn, "SELECT * FROM stock_items WHERE shop_id = :s", s=shop_id)}
+    if any(i not in items for i in merged):
+        raise SaleError(422, "item not in this shop's stock")
+    cust = one(conn, "SELECT * FROM customers WHERE id = :c AND shop_id = :s", c=customer_id, s=shop_id)         if customer_id else None
+    if customer_id and not cust:
+        raise SaleError(422, "customer not found in this shop")
+    if mode == "khata" and not cust:
+        raise SaleError(422, "khata needs a customer")
+
+    now = clock.ts()
+    total = sum(items[i]["selling_price_paise"] * q for i, q in merged.items())
+    bill = insert(conn, "bills", {"shop_id": shop_id, "customer_id": cust["id"] if cust else None,
+                                  "paytm_order_id": None, "paytm_txn_id": None, "amount_paise": total,
+                                  "payment_mode": mode, "status": "CREDIT" if mode == "khata" else "PAID",
+                                  "created_at": now})
+    sold, warnings = [], []
+    for item_id, qty in merged.items():
+        it = items[item_id]
+        rate = it["selling_price_paise"]
+        insert(conn, "bill_items", {"bill_id": bill["id"], "stock_item_id": item_id, "qty": qty,
+                                    "rate_paise": rate, "line_total_paise": qty * rate})
+        insert(conn, "stock_movements", {"stock_item_id": item_id, "type": "OUT", "ref_type": "sale",
+                                         "ref_id": bill["id"], "qty": -qty,
+                                         "cost_at_movement_paise": it["unit_cost_paise"], "created_at": now})
+        left = it["qty_on_hand"] - qty
+        if left < 0:  # the count was wrong: the goods were there
+            insert(conn, "stock_movements", {"stock_item_id": item_id, "type": "ADJUST", "ref_type": "manual",
+                                             "ref_id": bill["id"], "qty": -left,
+                                             "cost_at_movement_paise": it["unit_cost_paise"], "created_at": now})
+            warnings.append("stock_below_zero")
+            left = 0
+        elif left < it["reorder_level"]:
+            warnings.append("low_stock_after_sale")
+        update(conn, "stock_items", {"id": item_id}, {"qty_on_hand": left, "updated_at": now})
+        sold.append({"id": item_id, "name": it["name"], "qty_on_hand": left, "low": left < it["reorder_level"]})
+    if mode == "khata":
+        opted = bool(cust["whatsapp_opt_in"])
+        entry = insert(conn, "khata_entries", {
+            "shop_id": shop_id, "customer_id": cust["id"], "bill_id": bill["id"], "customer_name": cust["name"],
+            "customer_phone": cust["phone"], "amount_paise": total, "status": "owed", "source": "sale",
+            "due_date": (clock.today() + timedelta(days=7)).isoformat(), "reminder_sent_at": None,
+            "paytm_link_url": None, "whatsapp_sent_at": now if opted else None, "created_at": now})
+        if opted:
+            event(conn, shop_id, "whatsapp", "khata_confirmation_sent",
+                  {"entryId": entry["id"], "customerId": cust["id"], "amount_paise": total})
+    event(conn, shop_id, "app", "sale_recorded", {"cartId": cart_id, "billId": bill["id"], "source": source,
+                                                   "lines": len(merged)})
+    return {"bill_id": bill["id"], "total_paise": total, "items": sold, "warnings": sorted(set(warnings))}
 
 
 def days_to(expiry: str | None, today: date) -> int | None:

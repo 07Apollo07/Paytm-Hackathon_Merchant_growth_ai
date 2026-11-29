@@ -5,9 +5,16 @@ services:
     restart: always
     ports:
       - "9001:8000"
+    env_file:
+      - path: ../../API/.env          # LLM_API_KEY etc. (optional; see API/.env.example)
+        required: false
     environment:
       DEMO_MODE: "true"
       PUBLIC_BASE_URL: http://localhost:9001
+      # LiteLLM runs from docker/Litellm on host port 9002; reach it from inside this container
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:9002/v1}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 10s

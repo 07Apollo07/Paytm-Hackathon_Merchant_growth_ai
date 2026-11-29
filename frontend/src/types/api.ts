@@ -122,6 +122,8 @@ export interface StockItemView {
   expiresInDays: number | null
   /** Changed by the bill confirmed in the last 15 minutes. */
   changed: boolean
+  /** Barcode printed on the item (demo: synthetic, per shop). */
+  barcode: string | null
 }
 
 export interface ExpiringItemView {
@@ -393,4 +395,105 @@ export interface ConsoleView {
     mcpToolCalls: number
     events: { id: string; text: string; outcome: "masked" | "rejected" | "blocked" }[]
   }
+}
+
+// ---------------------------------------------------------------------------
+// Checkout (barcode cart)
+// ---------------------------------------------------------------------------
+
+export type PaymentMode = "paytm_upi" | "cash" | "card" | "other_upi" | "khata"
+export type CartWarning = "unknown_barcode" | "stock_below_zero" | "low_stock_after_sale"
+export type SaleWarning = "stock_below_zero" | "low_stock_after_sale"
+export type CheckoutWarning = CartWarning | "customer_not_found" | "payment_unclear"
+
+export interface CartLineIn {
+  barcode: string
+  qty: number
+}
+
+export interface PricedLine {
+  barcode: string
+  /** Null = this barcode isn't in the shop's stock. */
+  stockItemId: UUID | null
+  name: string | null
+  unit: string | null
+  qty: number
+  unitPrice: Numeric | null
+  lineTotal: Numeric | null
+  qtyOnHand: number | null
+  warning: CartWarning | null
+}
+
+export interface CartView {
+  /** Duplicate barcodes merged, in first-scanned order. */
+  lines: PricedLine[]
+  /** Known lines only. */
+  total: Numeric
+  unknownBarcodes: string[]
+}
+
+export interface SaleBody {
+  /** One id per cart; a repeat answers 409. */
+  cartId: string
+  lines: { stockItemId: UUID; qty: number }[]
+  paymentMode: PaymentMode
+  customerId?: UUID | null
+  source?: "button" | "agent"
+}
+
+export interface SaleResult {
+  billId: UUID
+  total: Numeric
+  items: { stockItemId: UUID; name: string; qtyOnHand: number; lowStock: boolean }[]
+  warnings: SaleWarning[]
+}
+
+export interface CustomerSummary {
+  id: UUID
+  name: string
+  optedIn: boolean
+}
+
+// ---------------------------------------------------------------------------
+// AI agents (/api/ai)
+// ---------------------------------------------------------------------------
+
+export type AgentSource = "ai" | "template"
+export type FallbackReason = "ai_off" | "timeout" | "error" | "guardrail" | "unparsed"
+
+export interface AgentReply {
+  agent: string
+  /** Model-written and guardrail-checked. Null = render your own template. */
+  text: string | null
+  language: string
+  source: AgentSource
+  fallbackReason: FallbackReason | null
+}
+
+export interface CheckoutBody {
+  cartId: string
+  lines: CartLineIn[]
+  note?: string | null
+  language?: string | null
+}
+
+export interface CheckoutResult {
+  plan: {
+    paymentMode: PaymentMode | null
+    customerId: UUID | null
+    customerName: string | null
+    warnings: CheckoutWarning[]
+  } | null
+  /** Null = nothing was recorded: finish with the Checkout button. */
+  sale: SaleResult | null
+  reply: AgentReply
+}
+
+export interface BillPhotoResult {
+  /** Open /bills/{billId}: nothing touches stock until confirmed. */
+  billId: UUID
+  lines: number
+  unclearLines: number
+  source: AgentSource
+  fallbackReason: FallbackReason | null
 }

@@ -192,6 +192,7 @@ class StockItem(BaseModel):
     arrivingQty: int = Field(0, description="Units on distributor bills awaiting review")
     expiresInDays: int | None
     changed: bool = Field(False, description="Changed by the bill confirmed in the last 15 minutes")
+    barcode: str | None = Field(None, description="Barcode printed on the item (demo: synthetic, per shop)")
 
 
 class ExpiringItem(BaseModel):
@@ -326,6 +327,73 @@ class ReorderView(BaseModel):
     lines: list[ReorderLine]
     estimatedTotal: Money
     status: Literal["pending", "sent"]
+
+
+# ------------------------------------------------------------------ checkout (barcode cart)
+
+PaymentMode = Literal["paytm_upi", "cash", "card", "other_upi", "khata"]
+CartWarning = Literal["unknown_barcode", "stock_below_zero", "low_stock_after_sale"]
+SaleWarning = Literal["stock_below_zero", "low_stock_after_sale"]
+
+
+class CartLineIn(BaseModel):
+    barcode: str = Field(min_length=1, max_length=64)
+    qty: int = Field(gt=0, le=500)
+
+
+class CartPriceBody(BaseModel):
+    lines: list[CartLineIn] = Field(min_length=1, max_length=100)
+
+
+class PricedLine(BaseModel):
+    barcode: str
+    stockItemId: str | None = Field(description="Null = this barcode isn't in the shop's stock")
+    name: str | None
+    unit: str | None
+    qty: int
+    unitPrice: Money | None
+    lineTotal: Money | None
+    qtyOnHand: int | None
+    warning: CartWarning | None
+
+
+class CartView(BaseModel):
+    lines: list[PricedLine] = Field(description="Duplicate barcodes merged, in first-scanned order")
+    total: Money = Field(description="Known lines only")
+    unknownBarcodes: list[str]
+
+
+class SaleLineIn(BaseModel):
+    stockItemId: str
+    qty: int = Field(gt=0, le=500)
+
+
+class SaleBody(BaseModel):
+    cartId: str = Field(min_length=8, max_length=64, description="One id per cart; a repeat answers 409")
+    lines: list[SaleLineIn] = Field(min_length=1, max_length=100)
+    paymentMode: PaymentMode
+    customerId: str | None = Field(None, description="Required for khata")
+    source: Literal["button", "agent"] = "button"
+
+
+class SoldItem(BaseModel):
+    stockItemId: str
+    name: str
+    qtyOnHand: int
+    lowStock: bool
+
+
+class SaleResult(BaseModel):
+    billId: str
+    total: Money
+    items: list[SoldItem]
+    warnings: list[SaleWarning]
+
+
+class CustomerSummary(BaseModel):
+    id: str
+    name: str
+    optedIn: bool
 
 
 # ------------------------------------------------------------------ money
@@ -572,3 +640,103 @@ class ConsoleView(BaseModel):
     segments: list[ConsoleSegment]
     cases: list[ConsoleCase]
     safety: ConsoleSafety
+
+
+# ------------------------------------------------------------------ AI agents (/api/ai, app/agents)
+# AgentReply.text is the one place the API sends a sentence: model-written, then checked by the
+# number guardrail. When it is null the client renders its own localized template, as before.
+
+AgentSource = Literal["ai", "template"]
+FallbackReason = Literal["ai_off", "timeout", "error", "guardrail", "unparsed"]
+
+
+class AgentReply(BaseModel):
+    agent: str
+    text: str | None = Field(description="Null = render your own template from the structured data")
+    language: str
+    source: AgentSource
+    fallbackReason: FallbackReason | None = None
+
+
+class AiStatus(BaseModel):
+    enabled: bool
+    reachable: bool | None = Field(description="Null when AI is off; else whether LiteLLM answered /models")
+    models: dict[str, str]
+    agents: list[str]
+
+
+class AskBody(BaseModel):
+    question: str = Field(min_length=1, max_length=500)
+    language: str | None = Field(None, description="mr, hi, en, kn, ta. Default: the merchant's language")
+    channel: Literal["app", "whatsapp", "soundbox"] = "app"
+
+
+class CoachReply(BaseModel):
+    """Money Coach (ReAct agent) answer. topic/screen are null when the fallback answered."""
+    reply: AgentReply
+    topic: Literal["loan", "sales", "settlement", "refund", "khata", "stock", "device", "other"] | None
+    screen: Literal["home", "money", "offers", "khata", "stock", "device"] | None = Field(
+        description="The app screen with the details; the client may show an Open button")
+    toolsUsed: list[str] = Field(description="Paytm MCP / Saakh tools the agent called, in order")
+
+
+class KhataParseBody(BaseModel):
+    transcript: str = Field(min_length=1, max_length=300)
+
+
+class KhataParsed(BaseModel):
+    customerName: str | None
+    amount: int | None = Field(description="Whole rupees, always a number the merchant said")
+    knownCustomer: bool
+    source: AgentSource
+    fallbackReason: FallbackReason | None = None
+
+
+class DeviceDoctorBody(BaseModel):
+    message: str | None = Field(None, max_length=300, description="What the merchant said, if anything")
+    triedSteps: list[Literal["charge", "volume_up", "move_near_window", "restart"]] = []
+    language: str | None = None
+
+
+class DeviceDoctorReply(BaseModel):
+    nextStep: Literal["charge", "volume_up", "move_near_window", "restart"] | None
+    ticketId: str | None = Field(description="Set once every step was tried and the device still isn't working")
+    reply: AgentReply
+
+
+class BillPhotoBody(BaseModel):
+    imageBase64: str = Field(min_length=16, description="The bill photo, base64 (no data: prefix)")
+    mimeType: Literal["image/jpeg", "image/png", "image/webp"] = "image/jpeg"
+
+
+class BillPhotoResult(BaseModel):
+    billId: str = Field(description="Open /purchase-bills/{billId}: nothing touches stock until confirmed")
+    lines: int
+    unclearLines: int
+    source: AgentSource
+    fallbackReason: FallbackReason | None = None
+
+
+CheckoutWarning = Literal["unknown_barcode", "stock_below_zero", "low_stock_after_sale", "customer_not_found",
+                          "payment_unclear"]
+
+
+class CheckoutBody(BaseModel):
+    cartId: str = Field(min_length=8, max_length=64)
+    lines: list[CartLineIn] = Field(min_length=1, max_length=100)
+    note: str | None = Field(None, max_length=200, description='What the merchant said, e.g. "Rahul, udhaar"')
+    language: str | None = None
+
+
+class CheckoutPlanOut(BaseModel):
+    paymentMode: PaymentMode | None
+    customerId: str | None
+    customerName: str | None
+    warnings: list[CheckoutWarning]
+
+
+class CheckoutResult(BaseModel):
+    """Checkout agent. sale=null means nothing was recorded: finish with the Checkout button."""
+    plan: CheckoutPlanOut | None
+    sale: SaleResult | None
+    reply: AgentReply

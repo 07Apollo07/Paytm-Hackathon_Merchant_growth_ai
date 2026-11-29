@@ -1,13 +1,14 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { Suspense } from "react"
-import { ChevronRightIcon } from "lucide-react"
+import { BarcodeIcon, ChevronRightIcon, ScanBarcodeIcon } from "lucide-react"
 import { PageHeader } from "@/components/layout/page-header"
-import { AddBillButton } from "@/components/saakh/add-bill-button"
 import { DemoChip } from "@/components/saakh/demo-chip"
 import { ErrorState } from "@/components/saakh/error-state"
 import { ExpiringItems } from "@/components/saakh/expiring-items"
+import { StockInButtons } from "@/components/saakh/stock-in-buttons"
 import { StockList } from "@/components/saakh/stock-list"
+import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { getStock } from "@/lib/api/queries"
 import { formatDate } from "@/lib/format"
@@ -20,12 +21,22 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** Stock (DESIGN.md §11): StockList, low stock first → "Add a bill". */
 export default async function StockPage() {
-  const { t } = await getI18n()
+  const { t, locale } = await getI18n()
   return (
     <>
       <PageHeader title={t("stock.title")} />
       <div className="flex flex-col gap-3 px-4 pt-4">
-        <AddBillButton />
+        <div className="grid grid-cols-2 gap-2">
+          <Link href={`/${locale}/app/checkout`} className={buttonVariants({ size: "lg", className: "w-full" })}>
+            <ScanBarcodeIcon aria-hidden="true" />
+            {t("stock.checkout")}
+          </Link>
+          <Link href={`/${locale}/app/barcodes`} className={buttonVariants({ variant: "secondary", size: "lg", className: "w-full" })}>
+            <BarcodeIcon aria-hidden="true" />
+            {t("stock.barcodes")}
+          </Link>
+        </div>
+        <StockInButtons />
         <Suspense fallback={<StockSkeleton />}>
           <Stock />
         </Suspense>

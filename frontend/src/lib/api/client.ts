@@ -61,3 +61,13 @@ export async function apiPost(path: string, body: unknown = {}): Promise<PostOut
   if (res.status === 404) return "not_found"
   throw new ApiError(`POST ${path} → ${res.status}`, res.status)
 }
+
+/** POST a command that answers with data (cart pricing, checkout, photo reading). Same status mapping. */
+export async function apiPostData<T>(path: string, body: unknown = {}): Promise<{ outcome: PostOutcome; data: T | null }> {
+  const res = await request("POST", path, body)
+  if (res.ok) return { outcome: "ok", data: ((await res.json()) as Envelope<T>).data }
+  if (res.status === 409) return { outcome: "not_allowed", data: null }
+  if (res.status === 422) return { outcome: "invalid", data: null }
+  if (res.status === 404) return { outcome: "not_found", data: null }
+  throw new ApiError(`POST ${path} → ${res.status}`, res.status)
+}

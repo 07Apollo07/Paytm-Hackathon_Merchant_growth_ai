@@ -13,6 +13,7 @@ API_DIR = Path(__file__).resolve().parent.parent
 _tmp = Path(tempfile.mkdtemp(prefix="saakh-test-"))
 os.environ["DATABASE_URL"] = f"sqlite:///{(_tmp / 'saakh.db').as_posix()}"
 os.environ["SEED_IF_MISSING"] = "false"
+os.environ["LLM_BASE_URL"] = ""  # tests run the non-AI fallbacks; a fake model is patched in where needed
 subprocess.run([sys.executable, "-m", "seeding.seed", "--reset", "--merchants", "4"], cwd=API_DIR, check=True,
                stdout=subprocess.DEVNULL)
 sys.path.insert(0, str(API_DIR))
