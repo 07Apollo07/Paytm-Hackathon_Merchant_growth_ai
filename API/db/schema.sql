@@ -372,6 +372,7 @@ CREATE TABLE backup_paytm_orders (
   paytm_order_id TEXT NOT NULL UNIQUE,
   paytm_mid      TEXT NOT NULL,
   paytm_txn_id   TEXT,
+  cust_id        TEXT,
   amount_paise   INTEGER NOT NULL,
   currency       TEXT NOT NULL DEFAULT 'INR',
   payment_mode   TEXT,                                 -- UPI, WALLET, CARD
@@ -430,6 +431,9 @@ CREATE TABLE backup_paytm_payment_links (
   paytm_link_id  TEXT NOT NULL UNIQUE,
   paytm_mid      TEXT NOT NULL,
   link_url       TEXT NOT NULL,
+  link_type      TEXT NOT NULL DEFAULT 'FIXED',      -- FIXED, GENERIC
+  link_name      TEXT,
+  link_description TEXT,
   customer_name  TEXT,
   customer_email TEXT,
   customer_phone TEXT,
@@ -456,9 +460,13 @@ CREATE TABLE backup_paytm_subscriptions (
   id                    TEXT PRIMARY KEY,
   paytm_subscription_id TEXT NOT NULL UNIQUE,
   paytm_mid             TEXT NOT NULL,
+  cust_id               TEXT,
   customer_name         TEXT,
   amount_paise          INTEGER NOT NULL,
-  frequency             TEXT,
+  max_amount_paise      INTEGER,
+  frequency             TEXT,                          -- e.g. "1 MONTH"
+  start_date            TEXT,
+  expiry_date           TEXT,
   status                TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE','PAUSED','CANCELLED','EXPIRED')),
   next_due_date         TEXT,
   created_at            TEXT NOT NULL,
@@ -474,6 +482,7 @@ CREATE TABLE backup_paytm_qr_codes (
   amount_paise   INTEGER,                              -- NULL for static QR
   type           TEXT NOT NULL CHECK (type IN ('STATIC','DYNAMIC')),
   status         TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE','EXPIRED','SCANNED')),
+  qr_data        TEXT,                                 -- upi://pay?... string encoded in the QR
   qr_image_url   TEXT,
   created_at     TEXT NOT NULL,
   source         TEXT NOT NULL DEFAULT 'local_mock' CHECK (source IN ('mcp','local_mock'))
