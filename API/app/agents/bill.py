@@ -47,7 +47,8 @@ totals, tax summaries and signatures."""
 
 
 def _tokens(s: str) -> set[str]:
-    return {w for w in re.split(r"[^a-z0-9]+", s.lower()) if len(w) > 1 and not w.isdigit()}
+    """Words and numbers ("5KG" → {"5", "kg"}): the pack size tells "Sugar, 5 kg" from "Sugar, 1 kg"."""
+    return {w for w in re.findall(r"[a-z]+|\d+", s.lower()) if len(w) > 1 or w.isdigit()}
 
 
 def _match(name: str, items: list[dict]) -> dict | None:

@@ -241,3 +241,12 @@ def test_stock_photo_builds_pending_bill_from_known_items_only(client, scripted)
     assert r.status_code == 200 and body["lines"] == 2 and body["unclearLines"] == 1 and body["source"] == "ai"
     bill = client.get(f"/api/purchase-bills/{body['billId']}").json()["data"]
     assert not bill["reviewed"] and {ln["qty"] for ln in bill["lines"]} == {6, 2}
+
+
+def test_bill_reader_matches_pack_size():
+    from app.agents.bill import _match
+    items = [{"name": "Sugar, 1 kg"}, {"name": "Sugar, 5 kg"}, {"name": "Glucose biscuits"},
+             {"name": "Biscuits, family pack"}]
+    assert _match("Sugar, 5 kg", items)["name"] == "Sugar, 5 kg"
+    assert _match("SUGAR 5KG", items) is not None
+    assert _match("Biscuits family pack", items)["name"] == "Biscuits, family pack"
