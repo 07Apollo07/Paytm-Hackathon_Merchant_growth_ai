@@ -35,16 +35,20 @@ export function BarcodeScanner({ onCode }: { onCode: (code: string) => void }) {
         import("@zxing/browser"),
         import("@zxing/library"),
       ])
-      const hints = new Map([[DecodeHintType.POSSIBLE_FORMATS, [
-        BarcodeFormat.UPC_A, BarcodeFormat.UPC_E, BarcodeFormat.EAN_13, BarcodeFormat.EAN_8,
-        BarcodeFormat.CODE_128, BarcodeFormat.CODE_39, BarcodeFormat.CODE_93, BarcodeFormat.CODABAR,
-        BarcodeFormat.ITF, BarcodeFormat.QR_CODE, BarcodeFormat.DATA_MATRIX, BarcodeFormat.AZTEC,
-        BarcodeFormat.PDF_417,
-      ]]])
+      // Few formats + TRY_HARDER: every extra format costs decode time per frame, and the rare 1D
+      // formats (ITF, Codabar) cause misreads. Shop packs are EAN/UPC; the demo sheet is Code 128 + QR.
+      const hints = new Map<number, unknown>([
+        [DecodeHintType.POSSIBLE_FORMATS, [
+          BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E,
+          BarcodeFormat.CODE_128, BarcodeFormat.QR_CODE,
+        ]],
+        [DecodeHintType.TRY_HARDER, true],
+      ])
       try {
-        const reader = new BrowserMultiFormatReader(hints)
+        const reader = new BrowserMultiFormatReader(hints, { delayBetweenScanAttempts: 150 })
+        // The browser default is often 640x480, too coarse for thin bars; ask for HD.
         const c = await reader.decodeFromConstraints(
-          { video: { facingMode: { ideal: "environment" } } },
+          { video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } } },
           video.current ?? undefined,
           (result) => {
             if (!result) return

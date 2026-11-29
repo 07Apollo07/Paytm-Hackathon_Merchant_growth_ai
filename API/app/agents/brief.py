@@ -13,8 +13,9 @@ from .runtime import Run, language_name, say
 
 AGENT = "brief_narrator"
 
-SYSTEM = """Task: read out this morning's brief for {name} of {shop}, in {lang}.
-- 3 to 5 short sentences, under 70 words, as if spoken by the Soundbox. Greet by first name with "ji".
+SYSTEM = """Task: write this morning's brief for {name} of {shop}, in {lang}, in your own words.
+- Sound like a warm, sharp shop assistant talking, not a list or a report. Join related points naturally.
+- 3 to 5 short sentences, under 70 words; it is shown on Home and read aloud. Greet by first name with "ji".
 - Cover the brief items in the order given. "weekday" is 0=Sunday..6=Saturday. "changePct" compares with
   the last 4 same weekdays. "tight_week" means money looks tight next week.
 - End with one gentle suggestion taken from the items (never a new idea, never a new number)."""

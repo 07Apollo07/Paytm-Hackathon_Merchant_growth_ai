@@ -69,6 +69,7 @@
     "title": "This morning",
     "play": "Play",
     "playLabel": "Play this morning's brief",
+    "aiWritten": "Written by Saakh AI from today's numbers",
     "salesUp": "Yesterday {amount} came in on Paytm, {pct}% more than a usual {weekday}",
     "salesDown": "Yesterday {amount} came in on Paytm, {pct}% less than a usual {weekday}",
     "lowStock": "{item} is running low: {qty} left",

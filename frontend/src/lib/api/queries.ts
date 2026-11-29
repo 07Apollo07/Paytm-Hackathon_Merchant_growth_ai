@@ -5,6 +5,7 @@ import "server-only"
  * Merchant screens follow the merchant picked on the profile page (lib/merchant.ts).
  */
 import type {
+  AgentReply,
   BillReviewView,
   ConsoleView,
   CustomerSummary,
@@ -41,3 +42,8 @@ export const getSoundbox = async () => apiGet<SoundboxView>(await m("/soundbox")
 export const getWhatsApp = () =>
   apiGet<WhatsAppView>(`/merchants/${encodeURIComponent(WHATSAPP_MERCHANT_ID)}/whatsapp`)
 export const getConsole = (days = 30) => apiGet<ConsoleView>(`/console?days=${days}`)
+
+/** Brief Narrator: the morning brief in the AI's own words. The agent falls back by itself after
+ * LLM_TIMEOUT_S (12 s), so allow a little more than that. text=null → keep the app's template. */
+export const getAiBrief = async (language: string) =>
+  apiGet<AgentReply>(`/ai${await m("/brief")}?language=${encodeURIComponent(language)}`, 15_000)

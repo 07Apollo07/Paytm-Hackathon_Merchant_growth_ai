@@ -28,23 +28,24 @@ export class ApiError extends Error {
   }
 }
 
-async function request(method: "GET" | "POST", path: string, body?: unknown): Promise<Response> {
+async function request(method: "GET" | "POST", path: string, body?: unknown, timeoutMs = TIMEOUT_MS): Promise<Response> {
   return fetch(`${baseUrl()}${path}`, {
     method,
     headers: { Accept: "application/json", ...(body !== undefined ? { "Content-Type": "application/json" } : {}) },
     body: body !== undefined ? JSON.stringify(body) : undefined,
     cache: "no-store",
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   })
 }
 
 /**
  * GET a view. Money data must be fresh, so this always runs at request time
  * (wrap the caller in <Suspense> with a skeleton). Returns null on 404; throws on other errors.
+ * `timeoutMs` overrides the default for slow calls (AI agents).
  */
-export async function apiGet<T>(path: string): Promise<Envelope<T> | null> {
+export async function apiGet<T>(path: string, timeoutMs?: number): Promise<Envelope<T> | null> {
   await connection()
-  const res = await request("GET", path)
+  const res = await request("GET", path, undefined, timeoutMs)
   if (res.status === 404) return null
   if (!res.ok) throw new ApiError(`GET ${path} → ${res.status}`, res.status)
   return (await res.json()) as Envelope<T>
