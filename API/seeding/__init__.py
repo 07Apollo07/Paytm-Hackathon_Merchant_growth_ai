@@ -1,0 +1,1 @@
+"""Seeding package for Paytm Saakh — generates linked merchant-domain data in Postgres."""
