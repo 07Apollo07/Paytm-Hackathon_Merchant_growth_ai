@@ -1,7 +1,8 @@
-"""Tests run against a throwaway copy of data/saakh.db (build it first: python -m seeding.seed --reset)."""
+"""Tests seed their own small database (Sunita, Raju, Gupta, Shinde; 2 years) in a temp folder,
+so they never touch data/saakh.db and stay fast."""
 
 import os
-import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -9,14 +10,11 @@ from pathlib import Path
 import pytest
 
 API_DIR = Path(__file__).resolve().parent.parent
-SOURCE_DB = API_DIR / "data" / "saakh.db"
-
 _tmp = Path(tempfile.mkdtemp(prefix="saakh-test-"))
-if not SOURCE_DB.exists():
-    raise SystemExit("data/saakh.db missing; run: python -m seeding.seed --reset")
-shutil.copy(SOURCE_DB, _tmp / "saakh.db")
 os.environ["DATABASE_URL"] = f"sqlite:///{(_tmp / 'saakh.db').as_posix()}"
 os.environ["SEED_IF_MISSING"] = "false"
+subprocess.run([sys.executable, "-m", "seeding.seed", "--reset", "--merchants", "4"], cwd=API_DIR, check=True,
+               stdout=subprocess.DEVNULL)
 sys.path.insert(0, str(API_DIR))
 
 from fastapi.testclient import TestClient  # noqa: E402

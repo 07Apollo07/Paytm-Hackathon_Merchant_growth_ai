@@ -2,6 +2,7 @@ import "server-only"
 
 /**
  * One function per screen. Paths and shapes are the Saakh API's (API/app/saakh/routes.py, models.py).
+ * Merchant screens follow the merchant picked on the profile page (lib/merchant.ts).
  */
 import type {
   BillReviewView,
@@ -17,23 +18,24 @@ import type {
   StockView,
   WhatsAppView,
 } from "@/types/api"
+import { currentMerchantId, WHATSAPP_MERCHANT_ID } from "@/lib/merchant"
 import { apiGet } from "./client"
 
-/** The demo merchants. Accepts a merchant UUID or the API's demo alias. Real auth replaces this later. */
-export const MERCHANT_ID = process.env.SAAKH_MERCHANT_ID || "sunita"
-export const WHATSAPP_MERCHANT_ID = process.env.SAAKH_WHATSAPP_MERCHANT_ID || "raju"
-
-const m = (path: string, merchantId = MERCHANT_ID) => `/merchants/${encodeURIComponent(merchantId)}${path}`
+async function m(path: string): Promise<string> {
+  return `/merchants/${encodeURIComponent(await currentMerchantId())}${path}`
+}
 
 export const getMerchants = () => apiGet<MerchantSummary[]>("/merchants")
-export const getHome = () => apiGet<HomeView>(m("/home"))
-export const getStock = () => apiGet<StockView>(m("/stock"))
+export const getHome = async () => apiGet<HomeView>(await m("/home"))
+export const getStock = async () => apiGet<StockView>(await m("/stock"))
 export const getBill = (billId: string) => apiGet<BillReviewView>(`/purchase-bills/${encodeURIComponent(billId)}`)
-export const getKhata = () => apiGet<KhataView>(m("/khata"))
-export const getReorder = () => apiGet<ReorderView>(m("/reorder-draft"))
-export const getMoney = () => apiGet<MoneyView>(m("/money"))
-export const getOffers = () => apiGet<OffersView>(m("/offers"))
-export const getDevice = () => apiGet<DeviceView>(m("/device"))
-export const getSoundbox = () => apiGet<SoundboxView>(m("/soundbox"))
-export const getWhatsApp = () => apiGet<WhatsAppView>(m("/whatsapp", WHATSAPP_MERCHANT_ID))
+export const getKhata = async () => apiGet<KhataView>(await m("/khata"))
+export const getReorder = async () => apiGet<ReorderView>(await m("/reorder-draft"))
+export const getMoney = async () => apiGet<MoneyView>(await m("/money"))
+export const getOffers = async () => apiGet<OffersView>(await m("/offers"))
+export const getDevice = async () => apiGet<DeviceView>(await m("/device"))
+export const getSoundbox = async () => apiGet<SoundboxView>(await m("/soundbox"))
+/** The WhatsApp simulator always shows the "not eligible yet" story (Raju), whoever is selected. */
+export const getWhatsApp = () =>
+  apiGet<WhatsAppView>(`/merchants/${encodeURIComponent(WHATSAPP_MERCHANT_ID)}/whatsapp`)
 export const getConsole = (days = 30) => apiGet<ConsoleView>(`/console?days=${days}`)

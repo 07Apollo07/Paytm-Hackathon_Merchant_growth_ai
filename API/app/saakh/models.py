@@ -50,8 +50,8 @@ class MerchantSummary(BaseModel):
     alias: str | None = Field(None, description="Stable demo alias usable in place of merchantId (sunita, raju)")
     merchantName: str
     shopName: str
-    segment: str
-    deviceType: str
+    segment: Literal["entry_level", "small", "mid_large", "online", "omni"]
+    deviceType: Literal["qr", "soundbox", "edc", "gateway", "multi"]
     area: str
     language: str
 

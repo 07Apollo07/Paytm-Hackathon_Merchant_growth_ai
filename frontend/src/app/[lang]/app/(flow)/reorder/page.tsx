@@ -5,7 +5,6 @@ import { PageHeader } from "@/components/layout/page-header"
 import { StickyActionBar, StickyActionSpacer } from "@/components/layout/sticky-action-bar"
 import { ActionButton } from "@/components/saakh/action-button"
 import { DemoChip } from "@/components/saakh/demo-chip"
-import { ErrorState } from "@/components/saakh/error-state"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -30,7 +29,14 @@ export default function ReorderPage() {
 
 async function Reorder() {
   const [res, { t }] = await Promise.all([getReorder(), getI18n()])
-  if (!res) return <ErrorState message={t("errors.generic")} />
+  // 404: no distributor order is due for this shop right now.
+  if (!res)
+    return (
+      <>
+        <PageHeader title={t("reorder.titleGeneric")} backHref="/app" />
+        <p className="mx-4 mt-6 rounded-lg border bg-card p-4 shadow-card">{t("reorder.none")}</p>
+      </>
+    )
   const { data: draft, source } = res
   const sent = draft.status === "sent"
 

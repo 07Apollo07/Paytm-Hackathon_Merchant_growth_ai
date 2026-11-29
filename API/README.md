@@ -17,13 +17,13 @@ One FastAPI app, one container:
 cd API
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-python -m seeding.seed --reset          # builds data/saakh.db (the app also seeds on first start)
+python -m seeding.seed --reset          # 10 merchants x 2 years, ~30 s, ~700 MB (the app also seeds on first start)
 uvicorn app.main:app --reload           # http://localhost:8000/docs
-pytest -q                               # tests run on a throwaway copy of the database
+pytest -q                               # tests seed their own 4-merchant database in a temp folder
 ```
 
 Docker (from the repo root): `cd docker/api; docker compose up -d --build` → http://localhost:9001 (container port 8000).
-The database lives in the `api_data` volume and is seeded on first start (~10 s).
+The database lives in the `api_data` volume and is seeded on first start (~30–60 s; `docker logs -f saakh-api` shows progress).
 
 ## Settings (env)
 
@@ -36,6 +36,7 @@ The database lives in the `api_data` volume and is seeded on first start (~10 s)
 | `PAYTM_DEFAULT_MID` | Sunita's MID | MID MCP tools use when none is passed |
 | `PUBLIC_BASE_URL` | `http://localhost:8000` | Used in payment-link and export URLs |
 | `SEED_IF_MISSING` | `true` | Seed the database on startup if the file is missing |
+| `SEED_MERCHANTS` | `10` | Merchants to seed (max 50), each with 2 years of data |
 
 ## Paytm API mock
 

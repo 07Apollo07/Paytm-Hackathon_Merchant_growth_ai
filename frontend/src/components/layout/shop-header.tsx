@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { ChevronRightIcon } from "lucide-react"
+import { ChevronRightIcon, UserRoundIcon } from "lucide-react"
 import { LanguageSwitcher } from "@/components/layout/language-switcher"
 import { SaakhArc } from "@/components/saakh/saakh-arc"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -21,7 +21,16 @@ export async function ShopHeader({ shop }: { shop: ShopHeaderView }) {
 
       <div className="flex items-center justify-between gap-3">
         <p className="text-small font-semibold text-white/85">{t("common.appName")}</p>
-        <LanguageSwitcher />
+        <div className="flex items-center gap-2">
+          <LanguageSwitcher />
+          <Link
+            href={`/${locale}/app/profile`}
+            className="inline-flex size-11 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 focus-visible:outline-white"
+          >
+            <UserRoundIcon aria-hidden="true" className="size-5" />
+            <span className="sr-only">{t("profile.title")}</span>
+          </Link>
+        </div>
       </div>
       <p className="mt-3 text-body text-white/85">{t("header.greeting", { name: shop.displayName })}</p>
       <h1 id="content" tabIndex={-1} className="mt-0.5 text-h1 outline-none">

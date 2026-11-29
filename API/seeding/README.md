@@ -7,26 +7,48 @@ relative to the demo date, never today's date.
 ```powershell
 cd API
 .\.venv\Scripts\Activate.ps1
-python -m seeding.seed --dry-run     # generate + verify in memory, print the demo snapshot
-python -m seeding.seed --reset       # rebuild data/saakh.db
-python -m seeding.seed --reset --fixtures   # also dump seeding/fixtures.json (large)
+python -m seeding.seed --reset                  # 10 merchants x 2 years: ~30 s, ~700 MB
+python -m seeding.seed --reset --merchants 4    # Sunita, Raju, Gupta, Shinde only (what the tests use)
+python -m seeding.seed --dry-run --merchants 4  # generate and count rows, write nothing
 ```
 
-Env (all optional, see `.env.example`): `DATABASE_URL`, `SEED_DEMO_DATE` (default
-2026-10-21, 18 days before Diwali), `SEED_DEMO_TIME` (11:50), `SEED_RNG_SEED`.
+After a successful build the file is copied to `saakh.db.seed`; `POST /demo/reset` restores
+that copy in seconds.
+
+| Env | Default | Meaning |
+| --- | --- | --- |
+| `DATABASE_URL` | `sqlite:///./data/saakh.db` | Target file, relative to `API/` |
+| `SEED_MERCHANTS` | `10` | How many merchants (max 50) |
+| `SEED_HISTORY_DAYS` | `730` | Days simulated before the demo date |
+| `SEED_DEMO_DATE` / `SEED_DEMO_TIME` | `2026-10-21` / `11:50` | The demo "now" (18 days before Diwali) |
+| `SEED_RNG_SEED` | `20261129` | Same seed = same data |
 
 ## What it generates
 
-| Who | What |
-| --- | --- |
-| **Sunita Patil**, Patil Kirana Stores, Kothrud (Marathi, Soundbox, 14 months on Paytm) | Full simulation since joining Paytm: 34-item catalog, 3 distributors with visit days and credit terms, purchase bills, itemised sales, FIFO perishables with expiry write-off, khata with WhatsApp confirmations, reminders and Paytm links, rent/electricity/salary |
-| **Raju Sabziwala**, Hadapsar (Hindi, QR only, 3 months on Paytm) | Sales (no items), Paytm QR payments, a WhatsApp loan question |
-| 48 more Pune merchants (15/15/8/7/5 by segment) | Daily Paytm settlements, devices (some silent), consent — for the console |
-| Paytm side (`backup_paytm_*`, `source='local_mock'`) | Orders and transactions for every Paytm payment, failed attempts, duplicate-payment refunds, T+1 settlements, payment links, static QRs |
-| 3 mock lenders | Lender A (6 months, ₹35k / ₹60k tiers), B (6 months, ₹25k), C (18 months, ₹60k) |
+Every merchant is simulated **day by day for 2 years** from the catalog for its shop type
+(grocery, dairy & bakery, produce, food stall, pharmacy, electronics, hardware, apparel):
+
+- distributors with visit days and credit terms, and the purchase bills they deliver;
+- itemised sales, with every sale line moving stock;
+- perishables tracked batch by batch and written off when they expire;
+- khata on credit sales, with WhatsApp confirmations, reminders and Paytm payment links;
+- rent, electricity and salary;
+- Paytm orders, transactions, failed attempts, duplicate-payment refunds and T+1 settlements;
+- devices, consent and a static QR per shop.
+
+**Before a merchant joined Paytm** (`paytm_since`), its sales are cash, card or other UPI apps only.
+Merchants who are "going quiet" move their last 3 weeks of Paytm payments to rival apps.
+
+| # | Merchant | Why it's there |
+| --- | --- | --- |
+| 1 | **Sunita Patil**, Patil Kirana Stores, Kothrud | The demo story (14 months on Paytm, Soundbox) |
+| 2 | **Raju Sabziwala**, Hadapsar | "Not eligible yet": 3 months on Paytm, QR only |
+| 3 | **Gupta General Store**, Kothrud | Console: Soundbox silent for 52 hours |
+| 4 | **Shinde Medicals**, Baner | Console: asked why two offers have different APRs |
+| 5+ | Generated Pune merchants | Rotate through the segments so every segment appears |
 
 Computed tables (`daily_hisaab`, `pnl_snapshots`, `cash_flow_forecasts`, `credit_health`,
-`loan_offers`, `reorder_drafts`) are intentionally empty: the API engines fill them.
+`loan_offers`, `reorder_drafts`) are left empty: the API engines fill them.
 
 ## Pinned demo state (everything else is simulated)
 
@@ -35,16 +57,17 @@ Computed tables (`daily_hisaab`, `pnl_snapshots`, `cash_flow_forecasts`, `credit
 - Shree Traders bill from yesterday, pending review: oil ₹152/L (last bill ₹145), biscuits 48 with the 12+1 scheme missed, sugar quantity unclear
 - Fake payment: ₹340 claimed at 11:42 with no matching Paytm transaction
 - Lender A's ₹60,000 tier sits exactly ₹200/day above Sunita's 30-day Paytm average
-- Lender C needs 18 months (Sunita has 14); everyone needs 6 (Raju has 3)
+- Lender C needs 18 months (Sunita has 14); every lender needs 6 (Raju has 3)
 
 ## Checks run after every load
 
 Foreign keys; stock on hand = sum of movements; no negative stock; itemised bills = sum of
 items; every Paytm bill has a SUCCESS transaction for the same amount; settlements = previous
-day's transactions minus refunds; paid khata entries are fully paid. Exit code 2 if any fail.
+day's transactions minus refunds; paid khata entries are fully paid. Exit code 2 if any fail
+(and no pristine copy is saved).
 
 ## Files
 
-`config.py` env + demo clock · `catalog.py` Sunita's items, distributors, seasonality ·
-`personas.py` the 50 merchants · `generate.py` the simulation · `seed.py` CLI, loader, checks.
-`dashboard.html` was built for the old fixture format and is stale.
+`config.py` env + demo clock · `catalog.py` catalogs, distributors, seasonality · `personas.py`
+the merchants · `generate.py` the simulation (streams one merchant at a time) · `seed.py` CLI,
+loader, checks. `dashboard.html` was built for the old fixture format and is stale.

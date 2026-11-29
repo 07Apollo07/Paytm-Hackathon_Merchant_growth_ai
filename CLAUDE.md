@@ -44,6 +44,8 @@ LiteLLM and SearXNG run from the user's compose files (already running). Docker 
 8. **The backend owns the API contract** (`API/app/saakh/models.py`, OpenAPI at `/docs`). The frontend follows it: `frontend/src/types/api.ts` mirrors models.py. Never bend the API to fit frontend code. The frontend calls only the API (no fixtures, no offline fallback).
 7. **Agents may use all 24 Paytm MCP tools, including money-moving ones** (user's decision, 2026-11-29). This departs from the build plan's "no tool can move money". It is all mock data. Keep merchant approval in front of any agent action that would move money.
 3. **SQLite for now** (decided 2026-11-29, after Postgres couldn't be pulled behind the firewall). One file, `API/data/saakh.db`, through `DATABASE_URL=sqlite:///./data/saakh.db`. The API uses SQLAlchemy with portable SQL, so moving to Postgres later is a config change. Money is INTEGER paise; see `API/db/README.md` for all conventions. Never commit `.env` or the `.db` file.
+9. **Seed data: 10 merchants (`SEED_MERCHANTS`), each simulated day by day for 2 years with per-bill detail** (user's choice, 2026-11-29). Before `paytm_since` a merchant's sales are cash/card/other UPI only. The seeder streams one merchant at a time and saves `saakh.db.seed`; `POST /demo/reset` restores it.
+10. **Merchant switching is a demo profile page** (`/{lang}/app/profile`), stored in the `saakh_merchant` cookie. Not authentication. The WhatsApp simulator stays on Raju.
 5. **Computed tables are filled by API engines, not the seeder:** `daily_hisaab`, `pnl_snapshots`, `cash_flow_forecasts`, `credit_health`, `loan_offers`, `reorder_drafts`. The seeder writes only raw facts.
 4. **Local tables never copy a Paytm record.** They hold plain-text references (`paytm_order_id`, `paytm_txn_id`, `paytm_link_id`, `paytm_vpa`). These are never foreign keys. The API joins the two sides at query time.
 
@@ -76,13 +78,13 @@ Phase 0 Foundation → 1 Know the shop → 2 Smarter stock → 3 See the money �
 ```powershell
 # Seeding (run from API/, venv active)
 cd API; .\.venv\Scripts\Activate.ps1
-python -m seeding.seed --dry-run            # generate + verify in memory, print demo snapshot
-python -m seeding.seed --reset              # rebuild data/saakh.db (~10 s, deterministic)
-python -m seeding.seed --reset --fixtures   # also dump seeding/fixtures.json
+python -m seeding.seed --reset              # 10 merchants x 2 years (~30 s, ~700 MB, deterministic)
+python -m seeding.seed --reset --merchants 4   # the four story merchants only (what tests use)
+python -m seeding.seed --dry-run --merchants 4 # count rows, write nothing
 
 # API (from API/)
 uvicorn app.main:app --reload               # http://localhost:8000/docs
-pytest -q                                   # needs data/saakh.db; tests use a temp copy
+pytest -q                                   # seeds its own 4-merchant DB in a temp folder
 
 # Docker (user runs it)
 cd docker/api; docker compose up -d --build
@@ -117,7 +119,7 @@ The seeder and schema were rebuilt on 2026-11-29 and the doc's DDL bugs were fix
 - **Phase 2 expiry demo:** only daily-fresh items (bread, paneer, curd) are near expiry; milk is excluded from offers. Pin a packaged near-expiry batch if the expiry-discount demo needs one.
 - **Morning brief "sweets running low":** sweets are on the bill awaiting review (24 boxes arriving), and the brief skips arriving items, so it names dry fruits instead. The story needs one or the other.
 - **Console numbers are real, so several are 0 until agents exist:** devices revived, offers handed off, and the whole AI-safety panel. No invented numbers.
-- **Diwali reorder draft** is ₹82,200 across six items (festival uplift only, from last year's run-up). Tune in `engines.ensure_festival_draft` if that's too big for the story.
+- **Diwali reorder draft** is sized from last year's run-up (festival uplift only). Check Sunita's total after reseeding; tune in `engines.ensure_festival_draft` if it's too big for the story.
 - **Not built yet:** Saakh MCP (`/mcp/saakh`), agents (LiteLLM, Sarvam, guardrails, Langfuse), the live Soundbox event stream (the soundbox page polls the view), bill photo reading. `frontend/i18n/{mr,hi,kn,ta}.json` lack the new keys (they fall back to English).
 - `API/seeding/dashboard.html` targets the old fixture format and is stale.
 - Seeded phone numbers (`90000xxxxx`) and VPAs (`@ptdemo`) are synthetic. Never wire the WhatsApp sandbox to send to seeded numbers.

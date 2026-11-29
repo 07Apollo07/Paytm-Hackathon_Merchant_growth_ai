@@ -20,9 +20,16 @@ Docker: `cd ../docker/frontend && docker compose up -d --build` → http://local
 | Var | Default | Meaning |
 | --- | --- | --- |
 | `SAAKH_API_URL` | — (required) | Saakh API base, e.g. `http://localhost:8000/api` |
-| `SAAKH_MERCHANT_ID` | `sunita` | Merchant shown in the app, Soundbox and console links. UUID or API alias |
+| `SAAKH_MERCHANT_ID` | `sunita` | Default merchant until one is picked on the profile page. UUID or API alias |
 | `SAAKH_WHATSAPP_MERCHANT_ID` | `raju` | Merchant in the WhatsApp simulator |
 | `SAAKH_API_TIMEOUT_MS` | `8000` | Per-request timeout |
+
+## Switching merchants
+
+The person icon in the Home header opens `/{lang}/app/profile`, which lists every merchant
+from `GET /merchants`. Picking one sets the `saakh_merchant` cookie (server-only, 30 days); all
+merchant screens and actions follow it. It's a demo profile switcher, not authentication. The
+WhatsApp simulator always shows Raju's "not eligible yet" story.
 
 ## API contract
 
@@ -45,6 +52,7 @@ said no (e.g. one reminder a week) and shows as "not allowed".
 | Soundbox | `/merchants/{id}/soundbox` |
 | WhatsApp | `/merchants/{id}/whatsapp` |
 | Console | `/console?days=30` |
+| Profile (merchant list) | `/merchants` |
 
 | Action | POST |
 | --- | --- |

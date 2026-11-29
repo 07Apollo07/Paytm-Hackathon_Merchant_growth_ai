@@ -128,7 +128,15 @@ def all_personas(rng: random.Random) -> list[Persona]:
                                      if segment in ("small", "mid_large") and roll > 0.9 else None),
                 gstin=None,
             ))
-    return out
+    # After the fixed four, interleave segments so any first N merchants cover every segment.
+    rotation = ["online", "omni", "entry_level", "small", "mid_large"]
+    by_seg = {s: [p for p in out[len(fixed):] if p.segment == s] for s in rotation}
+    mixed: list[Persona] = []
+    while any(by_seg.values()):
+        for s in rotation:
+            if by_seg[s]:
+                mixed.append(by_seg[s].pop(0))
+    return list(fixed) + mixed
 
 
 # Customer name pool for Sunita (Kothrud) and Raju (Hadapsar)

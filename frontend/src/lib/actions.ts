@@ -9,8 +9,9 @@
  * - Drafts (reminders, reorders, expiry offers) go out only from an explicit merchant tap.
  */
 import { refresh } from "next/cache"
+import { cookies } from "next/headers"
 import { apiPost, type PostOutcome } from "@/lib/api/client"
-import { MERCHANT_ID, WHATSAPP_MERCHANT_ID } from "@/lib/api/queries"
+import { currentMerchantId, MERCHANT_COOKIE, MERCHANT_ID_RE, WHATSAPP_MERCHANT_ID } from "@/lib/merchant"
 
 export type ActionResult = { ok: true } | { ok: false; error: "invalid" | "not_allowed" | "unavailable" }
 
@@ -48,7 +49,8 @@ export async function addKhataEntry(_prev: ActionResult | null, formData: FormDa
   const source = formData.get("source") === "voice" ? "voice" : "tap"
   if (!customerName || customerName.length > 60) return { ok: false, error: "invalid" }
   if (!Number.isInteger(amount) || amount <= 0 || amount > 1_00_000) return { ok: false, error: "invalid" }
-  return run(() => apiPost(`/merchants/${enc(MERCHANT_ID)}/khata/entries`, { customerName, amount, source }))
+  const merchantId = await currentMerchantId()
+  return run(() => apiPost(`/merchants/${enc(merchantId)}/khata/entries`, { customerName, amount, source }))
 }
 
 export async function sendKhataReminder(entryId: string): Promise<ActionResult> {
@@ -74,7 +76,8 @@ export async function acknowledgeFakePayment(alertId: string): Promise<ActionRes
 export async function recordCashSales(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
   const amount = Number(formData.get("amount"))
   if (!Number.isInteger(amount) || amount < 0 || amount > 1_00_00_000) return { ok: false, error: "invalid" }
-  return run(() => apiPost(`/merchants/${enc(MERCHANT_ID)}/cash-sales`, { amount }))
+  const merchantId = await currentMerchantId()
+  return run(() => apiPost(`/merchants/${enc(merchantId)}/cash-sales`, { amount }))
 }
 
 /** Records the hand-off only. The lender's own journey opens in a new tab; no money moves here. */
@@ -85,4 +88,17 @@ export async function handOffToLender(offerId: string): Promise<ActionResult> {
 
 export async function turnOnEligibilityAlerts(): Promise<ActionResult> {
   return run(() => apiPost(`/merchants/${enc(WHATSAPP_MERCHANT_ID)}/eligibility-alerts`))
+}
+
+/** Demo profile switcher: show the app as another merchant. Not authentication. */
+export async function selectMerchant(merchantId: string): Promise<ActionResult> {
+  if (!MERCHANT_ID_RE.test(merchantId)) return { ok: false, error: "invalid" }
+  ;(await cookies()).set(MERCHANT_COOKIE, merchantId, {
+    path: "/",
+    httpOnly: true,
+    sameSite: "lax",
+    maxAge: 60 * 60 * 24 * 30,
+  })
+  refresh()
+  return { ok: true }
 }

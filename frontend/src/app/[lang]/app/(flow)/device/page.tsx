@@ -5,7 +5,6 @@ import { PageHeader } from "@/components/layout/page-header"
 import { StickyActionBar, StickyActionSpacer } from "@/components/layout/sticky-action-bar"
 import { CallMeButton } from "@/components/saakh/call-me-button"
 import { DemoChip } from "@/components/saakh/demo-chip"
-import { ErrorState } from "@/components/saakh/error-state"
 import { SpeakButton } from "@/components/saakh/speak-button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -34,7 +33,8 @@ export default async function DevicePage() {
 
 async function Device() {
   const [res, { t, locale }] = await Promise.all([getDevice(), getI18n()])
-  if (!res) return <ErrorState message={t("errors.generic")} />
+  // 404: this shop has a QR code or payment gateway only — nothing to diagnose.
+  if (!res) return <p className="mx-4 mt-6 rounded-lg border bg-card p-4 shadow-card">{t("device.none")}</p>
   const { data, source } = res
   const d = data.device
   const steps = data.fixSteps.map((s) => t(`device.steps.${s}`))

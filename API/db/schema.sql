@@ -509,6 +509,7 @@ CREATE INDEX idx_customers_shop           ON customers(shop_id);
 CREATE INDEX idx_events_shop_occurred     ON events(shop_id, occurred_at);
 CREATE INDEX idx_stock_items_shop         ON stock_items(shop_id);
 CREATE INDEX idx_stock_movements_item     ON stock_movements(stock_item_id, created_at);
+CREATE INDEX idx_stock_movements_ref      ON stock_movements(ref_id);
 CREATE INDEX idx_purchase_bills_shop      ON purchase_bills(shop_id, bill_date);
 CREATE INDEX idx_purchase_bill_items_bill ON purchase_bill_items(purchase_bill_id);
 CREATE INDEX idx_bills_shop_date          ON bills(shop_id, created_at);

@@ -40,8 +40,8 @@ export interface MerchantSummary {
   alias: string | null
   merchantName: string
   shopName: string
-  segment: string
-  deviceType: string
+  segment: "entry_level" | "small" | "mid_large" | "online" | "omni"
+  deviceType: "qr" | "soundbox" | "edc" | "gateway" | "multi"
   area: string
   language: string
 }

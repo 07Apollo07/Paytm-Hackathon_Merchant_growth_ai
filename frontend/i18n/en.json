@@ -192,7 +192,8 @@
     "sent": "Order sent to {distributor}",
     "alreadySent": "This order went to {distributor}.",
     "titleGeneric": "Reorder",
-    "introGeneric": "Check the packs, then send."
+    "introGeneric": "Check the packs, then send.",
+    "none": "No order to send right now. Saakh drafts one when a festival or low stock needs it."
   },
   "money": {
     "title": "Money",
@@ -353,7 +354,8 @@
       "payments": "{count} payments",
       "effect": "This raised your loan eligibility by {amount}"
     },
-    "allGood": "Your Soundbox is working. Nothing to fix."
+    "allGood": "Your Soundbox is working. Nothing to fix.",
+    "none": "This shop takes payments by QR code or online, so there's no Soundbox or card machine to check."
   },
   "soundbox": {
     "title": "Soundbox",
@@ -435,6 +437,27 @@
         "blocked": "Blocked"
       },
       "notRun": "Not run yet"
+    }
+  },
+  "profile": {
+    "title": "Switch shop",
+    "intro": "Demo: see Saakh as another merchant. Every number comes from that shop's own data.",
+    "current": "Showing this shop",
+    "switch": "Show this shop",
+    "switched": "Now showing {shop}",
+    "segment": {
+      "entry_level": "Entry-level",
+      "small": "Small retailer",
+      "mid_large": "Mid & large",
+      "online": "Online",
+      "omni": "Omni-channel"
+    },
+    "device": {
+      "qr": "QR code",
+      "soundbox": "Soundbox",
+      "edc": "Card machine (EDC)",
+      "gateway": "Payment gateway",
+      "multi": "Several devices"
     }
   }
 }

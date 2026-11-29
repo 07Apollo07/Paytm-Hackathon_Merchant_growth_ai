@@ -12,6 +12,7 @@ Run:  uvicorn app.main:app --reload      (from API/)
 from __future__ import annotations
 
 import logging
+import shutil
 import subprocess
 import sys
 from contextlib import asynccontextmanager
@@ -21,6 +22,7 @@ from fastapi.responses import JSONResponse
 from mcp.server.transport_security import TransportSecuritySettings
 
 from seeding.config import API_DIR
+from seeding.seed import pristine_path, remove_db
 
 from . import clock, config, paytm_client
 from .db import engine, scalar, tx
@@ -98,9 +100,15 @@ def health():
 
 @app.post("/demo/reset", tags=["Ops"])
 def demo_reset():
-    """Rebuild the database from the seeder and restart the demo clock at the demo date/time."""
+    """Put the database back to its freshly seeded state and restart the demo clock.
+    Restores the pristine copy the seeder saved (seconds); reseeds only if that copy is missing."""
     engine.dispose()
-    subprocess.run([sys.executable, "-m", "seeding.seed", "--reset"], cwd=str(API_DIR),
-                   check=True, capture_output=True)
+    pristine = pristine_path(config.DB_PATH)
+    if pristine.exists():
+        remove_db(config.DB_PATH)
+        shutil.copyfile(pristine, config.DB_PATH)
+    else:
+        subprocess.run([sys.executable, "-m", "seeding.seed", "--reset"], cwd=str(API_DIR),
+                       check=True, capture_output=True)
     clock.reset()
     return {"status": "reset", "now": clock.ts()}

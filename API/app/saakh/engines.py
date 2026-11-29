@@ -229,13 +229,13 @@ def pnl(conn: Connection, shop_id: str, today: date, days: int = 30) -> dict:
     a, b = start.isoformat(), today.isoformat()
     revenue = scalar(conn, "SELECT COALESCE(SUM(amount_paise),0) FROM bills WHERE shop_id = :s "
                            "AND created_at >= :a AND created_at < :b", s=shop_id, a=a, b=b)
+    # Cost of goods = units sold x the cost recorded on each sale's stock movement (idx_stock_movements_ref).
     cogs_rows = all_(conn, """SELECT s.category, SUM(i.line_total_paise) AS rev,
-                                     SUM(i.qty * s2.cost) AS cogs
-                              FROM bill_items i JOIN bills bl ON bl.id = i.bill_id
+                                     SUM(i.qty * m.cost_at_movement_paise) AS cogs
+                              FROM bills bl JOIN bill_items i ON i.bill_id = bl.id
                               JOIN stock_items s ON s.id = i.stock_item_id
-                              JOIN (SELECT ref_id, stock_item_id, MAX(cost_at_movement_paise) AS cost
-                                    FROM stock_movements WHERE ref_type = 'sale' GROUP BY ref_id, stock_item_id) s2
-                                ON s2.ref_id = bl.id AND s2.stock_item_id = i.stock_item_id
+                              JOIN stock_movements m ON m.ref_id = bl.id AND m.stock_item_id = i.stock_item_id
+                                                     AND m.ref_type = 'sale'
                               WHERE bl.shop_id = :s AND bl.created_at >= :a AND bl.created_at < :b
                               GROUP BY s.category""", s=shop_id, a=a, b=b)
     cogs = sum(r["cogs"] for r in cogs_rows)

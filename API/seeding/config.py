@@ -23,10 +23,14 @@ DEMO_TIME: time = time.fromisoformat(os.getenv("SEED_DEMO_TIME", "11:50"))
 RNG_SEED: int = int(os.getenv("SEED_RNG_SEED", "20261129"))
 
 # Lakshmi Puja dates. Keep in sync with any festival calendar the API uses.
-DIWALI_DATES: list[date] = [date(2025, 10, 20), date(2026, 11, 8), date(2027, 10, 29)]
+DIWALI_DATES: list[date] = [date(2024, 11, 1), date(2025, 10, 20), date(2026, 11, 8), date(2027, 10, 29)]
 
-# Other merchants (console) get this many days of daily Paytm settlements.
-CONSOLE_HISTORY_DAYS: int = 180
+# Every merchant is simulated day by day for this many days before the demo date.
+HISTORY_DAYS: int = int(os.getenv("SEED_HISTORY_DAYS", "730"))
+
+# How many merchants to simulate (max 50). The first four are always Sunita, Raju, Gupta, Shinde;
+# the rest rotate through the segments so every segment appears.
+MERCHANTS: int = max(1, min(50, int(os.getenv("SEED_MERCHANTS", "10"))))
 
 
 def sqlite_path(url: str = DATABASE_URL) -> Path:
