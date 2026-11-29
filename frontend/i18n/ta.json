@@ -1,0 +1,6 @@
+{
+  "_status": "STUB. Only navigation is translated; everything else falls back to English. Needs a native Tamil speaker.",
+  "lang": { "label": "மொழி", "choose": "மொழியைத் தேர்ந்தெடுக்கவும்" },
+  "nav": { "label": "முதன்மை", "home": "முகப்பு", "stock": "சரக்கு", "khata": "கணக்கு", "money": "பணம்" },
+  "common": { "demo": "டெமோ", "back": "பின்செல்", "close": "மூடு", "retry": "மீண்டும் முயற்சிக்கவும்" }
+}

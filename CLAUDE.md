@@ -74,7 +74,19 @@ python -m seeding.seed --reset --fixtures   # also dump seeding/fixtures.json
 
 Demo clock: everything is dated relative to `SEED_DEMO_DATE` (default 2026-10-21, 18 days before Diwali on 8 Nov 2026) at 11:50 IST, never the real date. The API should read the same "now" in demo mode.
 
-API and frontend commands: TBD when those are scaffolded. Add them here.
+```powershell
+# Frontend (run from frontend/)
+npm run dev                 # http://localhost:3000 → redirects to /{lang}/app
+npm run build; npm start    # production build
+npm run lint; npx tsc --noEmit
+```
+
+Frontend env (server-only, `frontend/.env.local`): `SAAKH_API_URL` (FastAPI base URL; unset = built-in fixtures),
+`SAAKH_FIXTURE_FALLBACK=false` to disable the offline fallback, `SAAKH_DEMO_MERCHANT_ID`.
+Routes: `/{lang}/app` (Home, stock, khata, money, offers, bills/[id], reorder, device), `/{lang}/soundbox`,
+`/{lang}/whatsapp`, `/{lang}/console`. API contract = `frontend/src/types/api.ts` + `frontend/src/lib/api/queries.ts`.
+
+API commands: TBD.
 
 ## Known gaps to fix (found on 2026-11-29 review)
 
