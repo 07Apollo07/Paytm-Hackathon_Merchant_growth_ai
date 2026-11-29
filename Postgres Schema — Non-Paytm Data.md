@@ -1,5 +1,7 @@
 # Postgres Schema — Non-Paytm Data
 
+> **Superseded for implementation (2026-11-29):** the database is SQLite for now, and the canonical DDL is `API/db/schema.sql`. `API/db/README.md` lists every change from the DDL below. The ownership model in this doc (Paytm data by reference only, never FKs) still holds.
+
 ## Core logic
 
 | Layer | Where it lives | Who owns it |

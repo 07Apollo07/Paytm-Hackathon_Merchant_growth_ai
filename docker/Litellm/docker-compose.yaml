@@ -1,0 +1,42 @@
+services:
+  litellm:
+    image: docker.litellm.ai/berriai/litellm:1.111.0
+    restart: always
+    ports:
+      - "9002:4000"
+    volumes:
+      - ./config.yaml:/app/config.yaml
+    command: ["--config", "/app/config.yaml"]
+    environment:
+      LITELLM_ENABLE_MCP_STDIO: true
+      DATABASE_URL: postgresql://litellm:litellm@db:5432/litellm
+      LITELLM_SALT_KEY: sk-98765432-Salt
+      UI_USERNAME: root
+      UI_PASSWORD: 98765432Ab#@
+      # PROXY_BASE_URL: https://litellm.jd-pve.duckdns.org
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16
+    restart: always
+    environment:
+      POSTGRES_USER: litellm
+      POSTGRES_PASSWORD: litellm
+      POSTGRES_DB: litellm
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U litellm"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:
+
+
+
+# apk add --no-cache curl nodejs py3-pip npm
+# pip install uv

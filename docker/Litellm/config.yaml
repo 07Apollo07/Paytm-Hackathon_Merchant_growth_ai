@@ -1,0 +1,21 @@
+model_list: []
+
+router_settings:
+  routing_strategy: simple-shuffle
+litellm_settings:
+  cache: true
+  cache_params:
+    type: local
+  # Local cache TTL in seconds (default 5). Keeps memory bounded.
+  default_in_memory_ttl: 60
+  # Fallbacks can be set via UI / DB when store_model_in_db is enabled
+  # Logging callbacks skipped — can be added via UI later
+  drop_params: true
+  gemini_live_defer_setup: true
+
+general_settings:
+  store_model_in_db: true
+  master_key: sk-98765432Ab#@
+  ui_access_mode: admin_only
+  # proxy_base_url: "https://litellm.jd-pve.duckdns.org"
+  store_prompts_in_spend_logs: true

@@ -4,6 +4,13 @@
 !.env.example
 .claude/settings.local.json
 
+# Generated database (rebuild: cd API; python -m seeding.seed --reset)
+API/data/
+*.db
+*.db-wal
+*.db-shm
+API/seeding/fixtures.json
+
 # Python
 __pycache__/
 *.py[cod]

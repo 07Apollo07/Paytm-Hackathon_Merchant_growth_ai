@@ -1,433 +1,190 @@
-"""CLI entry point for seeding Postgres.
+"""Seed the Saakh SQLite database.
 
-Modes (controlled by env + flags):
-  USE_PAYTM_STAGING=false (default)  -> local mock backup_paytm_* tables only
-  USE_PAYTM_STAGING=true             -> attempt real Paytm staging MCP calls
-                                          (fallbacks to mocks on any failure)
+Run from API/:
+    python -m seeding.seed --dry-run      generate, print counts and demo numbers, write nothing
+    python -m seeding.seed --reset        delete the db file, apply db/schema.sql, load, verify
+    python -m seeding.seed --reset --fixtures   also write seeding/fixtures.json
 
-Env:
-  DATABASE_URL        Postgres connection string (Aiven)
-  DATABASE_PASSWORD   appended if not already in DATABASE_URL
-  SEED_TXN_COUNT      number of invoices to generate (default 400)
-  SEED_DAYS           history depth in days (default 45)
-  SEED_RNG_SEED       deterministic seed (default 20261129)
-  SEED_RESET=true     drop & recreate tables before seeding
-
-Flags:
-  --reset         drop & recreate schema first
-  --txn N         override SEED_TXN_COUNT
-  --days N        override SEED_DAYS
-  --fixtures      also dump fixtures.json
-  --dry-run       generate in memory, print counts, do not touch Postgres
+Without --reset the target database must be empty (fresh file).
 """
 
 from __future__ import annotations
 
 import argparse
-import os
+import json
+import sqlite3
 import sys
+from pathlib import Path
 
-from .config import (
-    USE_PAYTM_STAGING, DATABASE_URL, DATABASE_PASSWORD, SEED_TXN_COUNT,
-    SEED_DAYS, SEED_RNG_SEED, SEED_RESET, DEMO_MERCHANTS,
-)
-from .orchestrator import build, insert_into_postgres, write_fixtures
+from . import config
+from .generate import TABLE_ORDER, build
 
-
-def _connect(database_url: str | None, password: str | None):
-    try:
-        import psycopg2
-    except ImportError as exc:
-        raise RuntimeError("psycopg2 not installed; pip install psycopg2-binary") from exc
-
-    if not database_url:
-        raise RuntimeError("DATABASE_URL env var is required to write to Postgres")
-    url = database_url
-    if password and "password=" not in url.lower() and "://" in url:
-        # crude injection of password into a URL missing it
-        from urllib.parse import urlparse, urlunparse
-        p = urlparse(url)
-        p = p._replace(netloc=f"{p.username or 'postgres'}:{password}@{p.hostname}:{p.port or 5432}")
-        url = urlunparse(p)
-    return psycopg2.connect(url)
+SCHEMA = config.API_DIR / "db" / "schema.sql"
 
 
-def _execute_file(cur, path: str):
-    with open(path, "r", encoding="utf-8") as f:
-        cur.execute(f.read())
+def connect(path: Path) -> sqlite3.Connection:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path)
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA journal_mode = WAL")
+    return conn
 
 
-def reset_schema(conn):
-    """Drop all app tables (idempotent) — safe to re-run."""
-    cur = conn.cursor()
-    cur.execute("""
-        DROP TABLE IF EXISTS invoice_items CASCADE;
-        DROP TABLE IF EXISTS khata_payments CASCADE;
-        DROP TABLE IF EXISTS khata_entries CASCADE;
-        DROP TABLE IF EXISTS bills CASCADE;
-        DROP TABLE IF EXISTS products_prices CASCADE;
-        DROP TABLE IF EXISTS mrp_history CASCADE;
-        DROP TABLE IF EXISTS stock_movements CASCADE;
-        DROP TABLE IF EXISTS stock_items CASCADE;
-        DROP TABLE IF EXISTS customers CASCADE;
-        DROP TABLE IF EXISTS merchants CASCADE;
-        DROP TABLE IF EXISTS reorder_drafts CASCADE;
-        DROP TABLE IF EXISTS pnl_snapshots CASCADE;
-        DROP TABLE IF EXISTS cash_flow_forecasts CASCADE;
-        DROP TABLE IF EXISTS credit_health CASCADE;
-        DROP TABLE IF EXISTS loan_offers CASCADE;
-        DROP TABLE IF EXISTS device_health CASCADE;
-        DROP TABLE IF EXISTS backup_paytm_orders CASCADE;
-        DROP TABLE IF EXISTS backup_paytm_transactions CASCADE;
-        DROP TABLE IF EXISTS backup_paytm_refunds CASCADE;
-        DROP TABLE IF EXISTS backup_paytm_settlements CASCADE;
-        DROP TABLE IF EXISTS backup_paytm_payment_links CASCADE;
-        DROP TABLE IF EXISTS backup_paytm_subscriptions CASCADE;
-        DROP TABLE IF EXISTS backup_paytm_qr_codes CASCADE;
-    """)
-    conn.commit()
-    cur.close()
+def reset(path: Path):
+    for suffix in ("", "-wal", "-shm"):
+        p = Path(str(path) + suffix)
+        if p.exists():
+            p.unlink()
 
 
-def apply_schema(conn):
-    """Run the canonical DDL (should match docs/Postgres Schema — Non-Paytm Data.md)."""
-    ddl = """
-CREATE TABLE IF NOT EXISTS merchants (
-    id              TEXT PRIMARY KEY,
-    name            TEXT NOT NULL,
-    phone           TEXT,
-    city            TEXT,
-    state           TEXT,
-    pincode         TEXT,
-    gstin           TEXT,
-    paytm_mid       TEXT,
-    category        TEXT,
-    language        TEXT DEFAULT 'en-IN',
-    demo_mode       BOOLEAN DEFAULT false,
-    lat             DOUBLE PRECISION,
-    lng             DOUBLE PRECISION,
-    created_at      TIMESTAMPTZ
-);
-
-CREATE TABLE IF NOT EXISTS customers (
-    id               TEXT PRIMARY KEY,
-    name             TEXT NOT NULL,
-    phone            TEXT,
-    segment          TEXT,
-    age              INTEGER,
-    segment_avg_ticket DOUBLE PRECISION,
-    visit_prob       DOUBLE PRECISION,
-    dow_bias         JSONB,
-    seasonal_tilt    JSONB,
-    preferred_shop   TEXT REFERENCES merchants(id),
-    loyalty          INTEGER,
-    created_at       TIMESTAMPTZ
-);
-
-CREATE TABLE IF NOT EXISTS stock_items (
-    id                 INTEGER PRIMARY KEY,
-    name               TEXT NOT NULL,
-    name_hi            TEXT,
-    aliases            JSONB,
-    category           TEXT,
-    hsn                TEXT,
-    gst_rate           DOUBLE PRECISION,
-    mrp                DOUBLE PRECISION,
-    cost               DOUBLE PRECISION,
-    unit               TEXT,
-    threshold          INTEGER,
-    supplier           INTEGER,
-    tags               JSONB,
-    popularity         DOUBLE PRECISION,
-    mode               TEXT,
-    base               TEXT,
-    loose_unit_price   DOUBLE PRECISION,
-    pack_size          INTEGER,
-    parent_pack_id     INTEGER REFERENCES stock_items(id),
-    shelf_life_days    INTEGER,
-    created_at         TIMESTAMPTZ
-);
-
-CREATE TABLE IF NOT EXISTS stock_movements (
-    id                TEXT PRIMARY KEY,
-    shop_id           TEXT REFERENCES merchants(id),
-    item_id           INTEGER REFERENCES stock_items(id),
-    movement_type     TEXT,          -- 'in' / 'out' / 'adjust' / 'expired'
-    qty               DOUBLE PRECISION,
-    unit              TEXT,
-    purchase_price    DOUBLE PRECISION,
-    total_amount      DOUBLE PRECISION,
-    supplier_name     TEXT,
-    batch_no          TEXT,
-    expiry_at         TIMESTAMPTZ,
-    created_at        TIMESTAMPTZ
-);
-
-CREATE TABLE IF NOT EXISTS products_prices (
-    id             TEXT PRIMARY KEY,
-    shop_id        TEXT REFERENCES merchants(id),
-    item_id        INTEGER REFERENCES stock_items(id),
-    mrp            DOUBLE PRECISION,
-    selling_price  DOUBLE PRECISION,
-    effective_from DATE,
-    effective_to   DATE
-);
-
-CREATE TABLE IF NOT EXISTS mrp_history (
-    id          TEXT PRIMARY KEY,
-    shop_id     TEXT REFERENCES merchants(id),
-    item_id     INTEGER REFERENCES stock_items(id),
-    old_mrp     DOUBLE PRECISION,
-    new_mrp     DOUBLE PRECISION,
-    reason      TEXT,
-    changed_at  TIMESTAMPTZ
-);
-
-CREATE TABLE IF NOT EXISTS bills (
-    id             TEXT PRIMARY KEY,
-    shop_id        TEXT REFERENCES merchants(id),
-    customer_id    TEXT REFERENCES customers(id),
-    order_date     TIMESTAMPTZ,
-    payment_mode   TEXT,
-    subtotal       DOUBLE PRECISION,
-    cgst           DOUBLE PRECISION,
-    sgst           DOUBLE PRECISION,
-    grand_total    DOUBLE PRECISION,
-    discount       DOUBLE PRECISION DEFAULT 0,
-    order_source   TEXT DEFAULT 'pos',
-    paytm_link_id  TEXT,      -- logical ref to Paytm (no FK)
-    paytm_order_id TEXT,      -- logical ref to Paytm order (no FK)
-    paytm_txn_id   TEXT       -- logical ref to Paytm transaction (no FK)
-);
-
-CREATE TABLE IF NOT EXISTS invoice_items (
-    id         TEXT PRIMARY KEY,
-    invoice_id TEXT REFERENCES bills(id),
-    item_id    INTEGER REFERENCES stock_items(id),
-    qty        DOUBLE PRECISION,
-    unit       TEXT,
-    rate       DOUBLE PRECISION,
-    gst_rate   DOUBLE PRECISION,
-    line_total DOUBLE PRECISION
-);
-
-CREATE TABLE IF NOT EXISTS khata_entries (
-    id          TEXT PRIMARY KEY,
-    shop_id     TEXT REFERENCES merchants(id),
-    customer_id TEXT REFERENCES customers(id),
-    invoice_id  TEXT REFERENCES bills(id),
-    type        TEXT,              -- credit_sale / manual_advance / writeoff
-    amount      DOUBLE PRECISION,
-    balance     DOUBLE PRECISION,
-    created_at  TIMESTAMPTZ
-);
-
-CREATE TABLE IF NOT EXISTS khata_payments (
-    id             TEXT PRIMARY KEY,
-    khata_entry_id TEXT REFERENCES khata_entries(id),
-    shop_id        TEXT REFERENCES merchants(id),
-    customer_id    TEXT REFERENCES customers(id),
-    amount         DOUBLE PRECISION,
-    mode           TEXT,          -- upi / cash / card
-    paid_at        TIMESTAMPTZ,
-    note           TEXT
-);
-
-CREATE TABLE IF NOT EXISTS reorder_drafts (
-    id           TEXT PRIMARY KEY,
-    shop_id      TEXT REFERENCES merchants(id),
-    item_id      INTEGER REFERENCES stock_items(id),
-    suggested_qty INTEGER,
-    supplier     INTEGER,
-    status       TEXT,              -- pending / approved / ordered
-    notes        TEXT,
-    created_at   TIMESTAMPTZ
-);
-
-CREATE TABLE IF NOT EXISTS pnl_snapshots (
-    id         TEXT PRIMARY KEY,
-    shop_id    TEXT REFERENCES merchants(id),
-    for_date   DATE,
-    revenue    DOUBLE PRECISION,
-    expenses   DOUBLE PRECISION,
-    created_at TIMESTAMPTZ
-);
-
-CREATE TABLE IF NOT EXISTS cash_flow_forecasts (
-    id         TEXT PRIMARY KEY,
-    shop_id    TEXT REFERENCES merchants(id),
-    for_date   DATE,
-    inflow     DOUBLE PRECISION,
-    outflow    DOUBLE PRECISION,
-    created_at TIMESTAMPTZ
-);
-
-CREATE TABLE IF NOT EXISTS credit_health (
-    id                TEXT PRIMARY KEY,
-    shop_id           TEXT REFERENCES merchants(id),
-    score             INTEGER,
-    udhaar_outstanding DOUBLE PRECISION,
-    repay_rate        DOUBLE PRECISION,
-    created_at        TIMESTAMPTZ
-);
-
-CREATE TABLE IF NOT EXISTS loan_offers (
-    id             TEXT PRIMARY KEY,
-    shop_id        TEXT REFERENCES merchants(id),
-    amount         DOUBLE PRECISION,
-    rate           DOUBLE PRECISION,
-    tenure_months  INTEGER,
-    status         TEXT,
-    created_at     TIMESTAMPTZ
-);
-
-CREATE TABLE IF NOT EXISTS device_health (
-    id         TEXT PRIMARY KEY,
-    shop_id    TEXT REFERENCES merchants(id),
-    device_id  TEXT,
-    battery    INTEGER,
-    last_sync  TIMESTAMPTZ,
-    status     TEXT,
-    created_at TIMESTAMPTZ
-);
-
--- Backup mirror of Paytm MCP records (source: 'mock' unless real staging works)
-CREATE TABLE IF NOT EXISTS backup_paytm_orders (
-    id           TEXT PRIMARY KEY,
-    order_id     TEXT,
-    merchant_mid TEXT,
-    amount       DOUBLE PRECISION,
-    currency     TEXT DEFAULT 'INR',
-    status       TEXT,
-    source       TEXT DEFAULT 'mock',
-    created_at   TIMESTAMPTZ
-);
-CREATE TABLE IF NOT EXISTS backup_paytm_transactions (
-    id           TEXT PRIMARY KEY,
-    txn_id       TEXT,
-    order_id     TEXT,
-    amount       DOUBLE PRECISION,
-    payment_mode TEXT,
-    status       TEXT,
-    source       TEXT DEFAULT 'mock',
-    created_at   TIMESTAMPTZ
-);
-CREATE TABLE IF NOT EXISTS backup_paytm_refunds (
-    id           TEXT PRIMARY KEY,
-    refund_id    TEXT,
-    txn_id       TEXT,
-    amount       DOUBLE PRECISION,
-    status       TEXT,
-    reason       TEXT,
-    source       TEXT DEFAULT 'mock',
-    created_at   TIMESTAMPTZ
-);
-CREATE TABLE IF NOT EXISTS backup_paytm_settlements (
-    id            TEXT PRIMARY KEY,
-    settlement_id TEXT,
-    merchant_mid  TEXT,
-    settled_date  DATE,
-    amount        DOUBLE PRECISION,
-    status        TEXT,
-    source        TEXT DEFAULT 'mock',
-    created_at    TIMESTAMPTZ
-);
-CREATE TABLE IF NOT EXISTS backup_paytm_payment_links (
-    id           TEXT PRIMARY KEY,
-    link_id      TEXT,
-    merchant_mid TEXT,
-    amount       DOUBLE PRECISION,
-    status       TEXT,
-    created_at   TIMESTAMPTZ,
-    source       TEXT DEFAULT 'mock'
-);
-CREATE TABLE IF NOT EXISTS backup_paytm_subscriptions (
-    id              TEXT PRIMARY KEY,
-    subscription_id TEXT,
-    merchant_mid    TEXT,
-    amount          DOUBLE PRECISION,
-    status          TEXT,
-    source          TEXT DEFAULT 'mock',
-    created_at      TIMESTAMPTZ
-);
-CREATE TABLE IF NOT EXISTS backup_paytm_qr_codes (
-    id         TEXT PRIMARY KEY,
-    qr_id      TEXT,
-    merchant_mid TEXT,
-    amount     DOUBLE PRECISION,
-    status     TEXT,
-    source     TEXT DEFAULT 'mock',
-    created_at TIMESTAMPTZ
-);
-"""
-    cur = conn.cursor()
-    cur.execute(ddl)
-    conn.commit()
-    cur.close()
+def load(conn: sqlite3.Connection, data: dict[str, list[dict]]):
+    conn.executescript(SCHEMA.read_text(encoding="utf-8"))
+    with conn:
+        for table in TABLE_ORDER:
+            rows = data.get(table) or []
+            if not rows:
+                continue
+            cols = list(rows[0].keys())
+            sql = f'INSERT INTO "{table}" ({", ".join(cols)}) VALUES ({", ".join("?" * len(cols))})'
+            conn.executemany(sql, [tuple(r.get(c) for c in cols) for r in rows])
 
 
-def index_schema(conn):
-    cur = conn.cursor()
-    cur.execute("""
-        CREATE INDEX IF NOT EXISTS idx_bills_shop_date ON bills(shop_id, order_date);
-        CREATE INDEX IF NOT EXISTS idx_bills_customer ON bills(customer_id);
-        CREATE INDEX IF NOT EXISTS idx_invoice_items_invoice ON invoice_items(invoice_id);
-        CREATE INDEX IF NOT EXISTS idx_invoice_items_item ON invoice_items(item_id);
-        CREATE INDEX IF NOT EXISTS idx_khata_shop_customer ON khata_entries(shop_id, customer_id);
-        CREATE INDEX IF NOT EXISTS idx_stock_cat ON stock_items(category);
-        CREATE INDEX IF NOT EXISTS idx_movements_shop_item ON stock_movements(shop_id, item_id, created_at);
-        CREATE INDEX IF NOT EXISTS idx_prices_shop_item ON products_prices(shop_id, item_id);
-        CREATE INDEX IF NOT EXISTS idx_paytm_txn_order ON backup_paytm_transactions(order_id);
-        CREATE INDEX IF NOT EXISTS idx_paytm_orders_mid ON backup_paytm_orders(merchant_mid);
-        CREATE INDEX IF NOT EXISTS idx_paytm_links_mid ON backup_paytm_payment_links(merchant_mid);
-        CREATE INDEX IF NOT EXISTS idx_paytm_subs_mid ON backup_paytm_subscriptions(merchant_mid);
-    """)
-    conn.commit()
-    cur.close()
+CHECKS: list[tuple[str, str]] = [
+    ("foreign keys", "SELECT COUNT(*) FROM pragma_foreign_key_check"),
+    ("stock_items.qty_on_hand = SUM(stock_movements.qty)", """
+        SELECT COUNT(*) FROM stock_items s
+        WHERE s.qty_on_hand <> (SELECT COALESCE(SUM(qty),0) FROM stock_movements m WHERE m.stock_item_id = s.id)"""),
+    ("no negative stock", "SELECT COUNT(*) FROM stock_items WHERE qty_on_hand < 0"),
+    ("itemised bill = SUM(bill_items)", """
+        SELECT COUNT(*) FROM bills b
+        WHERE EXISTS (SELECT 1 FROM bill_items i WHERE i.bill_id = b.id)
+          AND b.amount_paise <> (SELECT SUM(line_total_paise) FROM bill_items i WHERE i.bill_id = b.id)"""),
+    ("Paytm bill has a SUCCESS txn for the same amount", """
+        SELECT COUNT(*) FROM bills b LEFT JOIN backup_paytm_transactions t ON t.paytm_txn_id = b.paytm_txn_id
+        WHERE b.payment_mode = 'paytm_upi'
+          AND (t.id IS NULL OR t.status <> 'SUCCESS' OR t.amount_paise <> b.amount_paise)"""),
+    ("non-Paytm bills carry no Paytm ids", """
+        SELECT COUNT(*) FROM bills WHERE payment_mode <> 'paytm_upi'
+          AND (paytm_txn_id IS NOT NULL OR paytm_order_id IS NOT NULL)"""),
+    ("settlement = previous day's SUCCESS txns - refunds", """
+        SELECT COUNT(*) FROM backup_paytm_settlements s
+        WHERE EXISTS (SELECT 1 FROM backup_paytm_transactions x WHERE x.paytm_mid = s.paytm_mid)
+          AND s.total_amount_paise <>
+            (SELECT COALESCE(SUM(amount_paise),0) FROM backup_paytm_transactions t
+              WHERE t.paytm_mid = s.paytm_mid AND t.status = 'SUCCESS'
+                AND substr(t.created_at,1,10) = date(s.settled_date,'-1 day'))
+          - (SELECT COALESCE(SUM(r.amount_paise),0) FROM backup_paytm_refunds r
+              JOIN backup_paytm_transactions t ON t.paytm_txn_id = r.paytm_txn_id
+              WHERE t.paytm_mid = s.paytm_mid AND r.status = 'SUCCESS'
+                AND substr(r.created_at,1,10) = date(s.settled_date,'-1 day'))"""),
+    ("paid khata entries are fully paid", """
+        SELECT COUNT(*) FROM khata_entries k WHERE k.status = 'paid'
+          AND k.amount_paise <> (SELECT COALESCE(SUM(amount_paise),0) FROM khata_payments p WHERE p.khata_entry_id = k.id)"""),
+]
+
+
+def verify(conn: sqlite3.Connection) -> bool:
+    ok = True
+    for label, sql in CHECKS:
+        bad = conn.execute(sql).fetchone()[0]
+        print(f"  [{'ok' if bad == 0 else 'FAIL'}] {label}" + ("" if bad == 0 else f"  ({bad} rows)"))
+        ok &= bad == 0
+    return ok
+
+
+def demo_snapshot(conn: sqlite3.Connection, report: dict):
+    D = config.DEMO_DATE.isoformat()
+    shop = report["sunita_shop_id"]
+    mid = report["sunita_mid"]
+    q = lambda sql, *a: conn.execute(sql, a).fetchone()  # noqa: E731
+    rs = lambda p: f"₹{p / 100:,.0f}"  # noqa: E731
+
+    y = q("SELECT COALESCE(SUM(amount_paise),0), COUNT(*) FROM backup_paytm_transactions "
+          "WHERE paytm_mid=? AND status='SUCCESS' AND substr(created_at,1,10)=date(?,'-1 day')", mid, D)
+    dow = q("""SELECT AVG(total) FROM (SELECT substr(created_at,1,10) d, SUM(amount_paise) total
+               FROM backup_paytm_transactions WHERE paytm_mid=? AND status='SUCCESS'
+                 AND substr(created_at,1,10) < date(?,'-1 day') AND substr(created_at,1,10) >= date(?,'-57 day')
+                 AND strftime('%w', substr(created_at,1,10)) = strftime('%w', date(?,'-1 day'))
+               GROUP BY d)""", mid, D, D, D)[0] or 0
+    sweets = q("SELECT qty_on_hand, reorder_level FROM stock_items WHERE shop_id=? AND sku='SWEET500'", shop)
+    owed = q("SELECT COUNT(*), SUM(amount_paise) FROM khata_entries WHERE shop_id=? AND status='owed'", shop)
+    back = q("SELECT COALESCE(SUM(p.amount_paise),0) FROM khata_payments p JOIN khata_entries k "
+             "ON k.id=p.khata_entry_id WHERE k.shop_id=? AND substr(p.paid_at,1,7)=substr(?,1,7)", shop, D)
+    low = conn.execute("SELECT name, qty_on_hand, reorder_level FROM stock_items WHERE shop_id=? "
+                       "AND qty_on_hand <= reorder_level ORDER BY qty_on_hand", (shop,)).fetchall()
+    exp = conn.execute("SELECT name, expiry_date FROM stock_items WHERE shop_id=? "
+                       "AND expiry_date <= date(?,'+2 day') ORDER BY expiry_date", (shop, D)).fetchall()
+    oil = conn.execute("SELECT pb.bill_date, pbi.rate_paise FROM purchase_bill_items pbi JOIN purchase_bills pb "
+                       "ON pb.id=pbi.purchase_bill_id WHERE pb.shop_id=? AND pbi.raw_name='Cooking oil, 1 L' "
+                       "ORDER BY pb.bill_date DESC LIMIT 2", (shop,)).fetchall()
+    due = conn.execute("""SELECT 'distributor bill', total_paise, due_date FROM purchase_bills
+                            WHERE shop_id=? AND payment_status='unpaid' AND status='confirmed'
+                              AND due_date BETWEEN ? AND date(?,'+7 day')
+                          UNION ALL SELECT kind, amount_paise, due_date FROM expenses
+                            WHERE shop_id=? AND paid_at IS NULL AND due_date BETWEEN ? AND date(?,'+7 day')
+                          ORDER BY 3""", (shop, D, D, shop, D, D)).fetchall()
+    avg30 = report["sunita_avg_daily_paytm_paise"]
+    tier2 = report["lender_a_tier2_min_avg_daily_paise"]
+
+    print(f"\nDemo snapshot — Sunita, {D} {config.DEMO_TIME:%H:%M} (generated, not pinned unless marked *)")
+    pct = (y[0] / dow - 1) * 100 if dow else 0
+    print(f"  Yesterday on Paytm: {rs(y[0])} from {y[1]} payments ({pct:+.0f}% vs usual same weekday {rs(dow)})")
+    print(f"  Sweets boxes left: {sweets[0]} (reorder at {sweets[1]}) *   [adjust applied: {report['sweets_adjust_qty']:+d}]")
+    print(f"  Customers owe: {owed[0]} customers, {rs(owed[1] or 0)} *   came back this month: {rs(back[0])}")
+    print(f"  Low stock items: {len(low)} -> " + ", ".join(f"{n} {q_}/{r}" for n, q_, r in low[:8]))
+    print(f"  Expiring within 2 days: " + (", ".join(f"{n} ({e})" for n, e in exp) or "none"))
+    if len(oil) == 2:
+        print(f"  Oil rate: pending bill {rs(oil[0][1])}/L vs last bill {rs(oil[1][1])}/L *")
+    print("  Due in next 7 days: " + (", ".join(f"{k} {rs(a)} on {dd}" for k, a, dd in due) or "none"))
+    print(f"  Avg daily Paytm (30d): {rs(avg30)}; Lender A ₹60,000 tier needs {rs(tier2)}/day "
+          f"(+{rs(tier2 - avg30)}) *")
+    print(f"  Fake-payment claim ₹340 at 11:42, no matching Paytm txn *")
+    print(f"  Perishable units written off over history: {report['expired_units']}")
+    r = q("SELECT COALESCE(SUM(amount_paise),0)/30 FROM backup_paytm_transactions WHERE paytm_mid=? "
+          "AND status='SUCCESS' AND substr(created_at,1,10) BETWEEN date(?,'-30 day') AND date(?,'-1 day')",
+          report["raju_mid"], D, D)[0]
+    print(f"\nRaju: on Paytm since {report['raju_paytm_since']}; avg daily Paytm (30d) {rs(r)} "
+          f"-> every lender needs 6+ months, so 'not eligible yet'")
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description="Seed Paytm Saakh Postgres fixtures")
-    parser.add_argument("--reset", action="store_true", help="drop & recreate tables first")
-    parser.add_argument("--txn", type=int, default=None, help="override SEED_TXN_COUNT")
-    parser.add_argument("--days", type=int, default=None, help="override SEED_DAYS")
-    parser.add_argument("--fixtures", action="store_true", help="also write seeding/fixtures.json")
-    parser.add_argument("--dry-run", action="store_true", help="generate + report; no DB writes")
-    args = parser.parse_args(argv)
+    ap = argparse.ArgumentParser(description="Seed the Paytm Saakh SQLite database")
+    ap.add_argument("--reset", action="store_true", help="delete the database file first")
+    ap.add_argument("--dry-run", action="store_true", help="generate and report only")
+    ap.add_argument("--fixtures", action="store_true", help="also write seeding/fixtures.json")
+    args = ap.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")  # ₹ on Windows consoles
 
-    rng_seed = SEED_RNG_SEED
-    txn_cap = args.txn if args.txn is not None else SEED_TXN_COUNT
-    days = args.days if args.days is not None else SEED_DAYS
-
-    print(f"[seed] mode={'PAYTM_STAGING' if USE_PAYTM_STAGING else 'MOCK_BACKUP'}")
-    print(f"[seed] txn_cap={txn_cap} days={days} seed={rng_seed}")
-
-    data = build(txn_cap=txn_cap, days=days)
-    counts = {k: (len(v) if isinstance(v, list) else v) for k, v in data.items()}
-    print("[seed] generated counts:")
-    for k, v in sorted(counts.items()):
-        print(f"    {k:28s} {v}")
+    path = config.sqlite_path()
+    print(f"[seed] demo date {config.DEMO_DATE} {config.DEMO_TIME:%H:%M} IST, seed {config.RNG_SEED}")
+    data, report = build()
+    print("[seed] rows:")
+    for table in TABLE_ORDER:
+        print(f"    {table:32s} {len(data[table]):>7}")
 
     if args.fixtures:
-        p = write_fixtures(data)
-        print(f"[seed] fixtures written to {p}")
+        out = Path(__file__).parent / "fixtures.json"
+        out.write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
+        print(f"[seed] fixtures -> {out}")
 
     if args.dry_run:
-        print("[seed] dry-run complete — no database changes")
-        return 0
-
-    conn = _connect(DATABASE_URL, DATABASE_PASSWORD)
-    try:
-        if args.reset or SEED_RESET:
-            print("[seed] resetting schema...")
-            reset_schema(conn)
-        apply_schema(conn)
-        index_schema(conn)
-        insert_into_postgres(conn, data)
-        print("[seed] inserted into Postgres — done")
-    finally:
-        conn.close()
-    return 0
+        conn = sqlite3.connect(":memory:")
+        conn.execute("PRAGMA foreign_keys = ON")
+    else:
+        if args.reset:
+            reset(path)
+        elif path.exists() and path.stat().st_size > 0:
+            print(f"[seed] {path} already exists; use --reset to rebuild it", file=sys.stderr)
+            return 1
+        conn = connect(path)
+    load(conn, data)
+    print("[seed] checks:")
+    ok = verify(conn)
+    demo_snapshot(conn, report)
+    conn.close()
+    print(f"\n[seed] {'dry run, nothing written' if args.dry_run else f'wrote {path}'}")
+    return 0 if ok else 2
 
 
 if __name__ == "__main__":

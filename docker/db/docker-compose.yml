@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: saakh-postgres
+    restart: always
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: saakh
+      POSTGRES_PASSWORD: saakh
+      POSTGRES_DB: saakh
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U saakh"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:
