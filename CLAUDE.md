@@ -40,14 +40,14 @@ LiteLLM and SearXNG run from the user's compose files (already running). Docker 
 
 1. **No Paytm test/staging merchant account.** Everything Paytm would own (orders, transactions, refunds, settlements, payment links, subscriptions, QR codes) lives in the local `backup_paytm_*` tables. `USE_PAYTM_STAGING` stays `false`. Rows carry `source = 'local_mock'`, and the UI shows the `DemoChip` on that data.
 2. **The API hosts the Paytm side as a mock** (built 2026-11-29): Paytm's real REST paths and `{head, body}` envelope under `/paytm`, plus Paytm's 24 MCP tools at `/mcp/paytm`. **No checksum** is verified. Saakh code calls Paytm only through `app/paytm_client.py` (`PAYTM_BASE_URL=internal` calls the mock in-process), so a real Paytm host can be swapped in later.
-6. **One container** for the Paytm mock, the Paytm MCP, the Saakh API, the Saakh MCP and the agents (`docker/api/docker-compose.yml`); the frontend is a second container (`docker/frontend/`). Services find each other through env vars on localhost. The user runs and redeploys them.
-8. **The backend owns the API contract** (`API/app/saakh/models.py`, OpenAPI at `/docs`). The frontend follows it: `frontend/src/types/api.ts` mirrors models.py. Never bend the API to fit frontend code. The frontend calls only the API (no fixtures, no offline fallback).
-7. **Agents may use all 24 Paytm MCP tools, including money-moving ones** (user's decision, 2026-11-29). This departs from the build plan's "no tool can move money". It is all mock data. Keep merchant approval in front of any agent action that would move money.
 3. **SQLite for now** (decided 2026-11-29, after Postgres couldn't be pulled behind the firewall). One file, `API/data/saakh.db`, through `DATABASE_URL=sqlite:///./data/saakh.db`. The API uses SQLAlchemy with portable SQL, so moving to Postgres later is a config change. Money is INTEGER paise; see `API/db/README.md` for all conventions. Never commit `.env` or the `.db` file.
+4. **Local tables never copy a Paytm record.** They hold plain-text references (`paytm_order_id`, `paytm_txn_id`, `paytm_link_id`, `paytm_vpa`). These are never foreign keys. The API joins the two sides at query time.
+5. **Computed tables are filled by API engines, not the seeder:** `daily_hisaab`, `pnl_snapshots`, `cash_flow_forecasts`, `credit_health`, `loan_offers`, `reorder_drafts`. The seeder writes only raw facts.
+6. **One container** for the Paytm mock, the Paytm MCP, the Saakh API, the Saakh MCP and the agents (`docker/api/docker-compose.yml`); the frontend is a second container (`docker/frontend/`). Services find each other through env vars on localhost. The user runs and redeploys them.
+7. **The backend owns the API contract** (`API/app/saakh/models.py`, OpenAPI at `/docs`). The frontend follows it: `frontend/src/types/api.ts` mirrors models.py. Never bend the API to fit frontend code. The frontend calls only the API (no fixtures, no offline fallback).
+8. **Agents may use all 24 Paytm MCP tools, including money-moving ones** (user's decision, 2026-11-29). This departs from the build plan's "no tool can move money". It is all mock data. Keep merchant approval in front of any agent action that would move money.
 9. **Seed data: 10 merchants (`SEED_MERCHANTS`), each simulated day by day for 2 years with per-bill detail** (user's choice, 2026-11-29). Before `paytm_since` a merchant's sales are cash/card/other UPI only. The seeder streams one merchant at a time and saves `saakh.db.seed`; `POST /demo/reset` restores it.
 10. **Merchant switching is a demo profile page** (`/{lang}/app/profile`), stored in the `saakh_merchant` cookie. Not authentication. The WhatsApp simulator stays on Raju.
-5. **Computed tables are filled by API engines, not the seeder:** `daily_hisaab`, `pnl_snapshots`, `cash_flow_forecasts`, `credit_health`, `loan_offers`, `reorder_drafts`. The seeder writes only raw facts.
-4. **Local tables never copy a Paytm record.** They hold plain-text references (`paytm_order_id`, `paytm_txn_id`, `paytm_link_id`, `paytm_vpa`). These are never foreign keys. The API joins the two sides at query time.
 
 ## Product rules (hard constraints)
 
@@ -102,7 +102,7 @@ npm run lint; npx tsc --noEmit
 Frontend env (server-only, `frontend/.env.local`): `SAAKH_API_URL` (required, e.g. `http://localhost:8000/api`),
 `SAAKH_MERCHANT_ID` (default `sunita`), `SAAKH_WHATSAPP_MERCHANT_ID` (default `raju`). The API accepts merchant
 UUIDs or the aliases `sunita`/`raju`. Routes: `/{lang}/app` (Home, stock, khata, money, offers, bills/[id], reorder,
-device), `/{lang}/soundbox`, `/{lang}/whatsapp`, `/{lang}/console`. Endpoint table: `frontend/README.md`.
+device, profile), `/{lang}/soundbox`, `/{lang}/whatsapp`, `/{lang}/console`. Endpoint table: `frontend/README.md`.
 
 ```powershell
 # Docker (user runs it): API first, then the frontend
@@ -116,11 +116,11 @@ The seeder and schema were rebuilt on 2026-11-29 and the doc's DDL bugs were fix
 
 - **Demo-story conflicts in the mocks.** The morning brief says "3 customers owe ₹2,300", which already counts Rahul's ₹450, but Rahul's entry is recorded live by voice later in the demo. The seed includes Rahul (matching the Khata mock). The mock's bill date "22 Nov" doesn't fit a demo 18 days before Diwali; the seed uses the day before the demo.
 - **Mock lender names** are "Lender A/B/C" placeholders. Pick fictional names; don't use real lenders.
-- **Phase 2 expiry demo:** only daily-fresh items (bread, paneer, curd) are near expiry; milk is excluded from offers. Pin a packaged near-expiry batch if the expiry-discount demo needs one.
+- **Phase 2 expiry demo:** for Sunita only daily-fresh items (bread, curd, paneer) are near expiry; milk is excluded from offers. Pin a packaged near-expiry batch if the expiry-discount demo needs one.
 - **Morning brief "sweets running low":** sweets are on the bill awaiting review (24 boxes arriving), and the brief skips arriving items, so it names dry fruits instead. The story needs one or the other.
 - **Console numbers are real, so several are 0 until agents exist:** devices revived, offers handed off, and the whole AI-safety panel. No invented numbers.
-- **Diwali reorder draft** is sized from last year's run-up (festival uplift only). Check Sunita's total after reseeding; tune in `engines.ensure_festival_draft` if it's too big for the story.
-- **Not built yet:** Saakh MCP (`/mcp/saakh`), agents (LiteLLM, Sarvam, guardrails, Langfuse), the live Soundbox event stream (the soundbox page polls the view), bill photo reading. `frontend/i18n/{mr,hi,kn,ta}.json` lack the new keys (they fall back to English).
+- **Festival reorder drafts are large:** sized from last year's Diwali run-up (festival uplift only). Sunita's is ₹68,380 (about 8 days of her sales); Reddy Bakery's is ₹58,860 (about 12 days). Tune in `engines.ensure_festival_draft`.
+- **Not built yet:** Saakh MCP (`/mcp/saakh`), agents (LiteLLM, Sarvam, guardrails, Langfuse), a live Soundbox event stream (the `/soundbox` page shows events as of page load), bill photo reading. `frontend/i18n/{mr,hi,kn,ta}.json` lack the new keys (they fall back to English).
 - `API/seeding/dashboard.html` targets the old fixture format and is stale.
 - Seeded phone numbers (`90000xxxxx`) and VPAs (`@ptdemo`) are synthetic. Never wire the WhatsApp sandbox to send to seeded numbers.
 - **Open calls in `Phased build plan.md`:** the cab-issue "intermediate holding" (can't hold money; proposal is to hold the confirmation instead), the GS1 expiry fallback, the P&L labelling, and the news source for the seasonal agent.

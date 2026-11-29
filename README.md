@@ -3,7 +3,8 @@
 An AI business partner for Paytm merchants (hackathon Track 1). It runs the shop (stock, distributor
 bills, khata), explains money and credit (cash flow, P&L, neutral loan offers), guards against fake
 payments and keeps the Soundbox working. Demo story: **Sunita Patil, Patil Kirana Stores, Kothrud,
-Pune, 18 days before Diwali**. All data is synthetic; no real money moves.
+Pune, 18 days before Diwali**. All data is synthetic; no real money moves: 10 merchants, each
+simulated day by day for 2 years (stock, bills, khata, Paytm payments and settlements).
 
 | Folder | What |
 | --- | --- |
@@ -20,7 +21,9 @@ cd docker/api && docker compose up -d --build        # API on :9001, database se
 cd ../frontend && docker compose up -d --build       # app on :9000
 ```
 
-Open http://localhost:9000/en/app (merchant app), `/en/soundbox`, `/en/whatsapp`, `/en/console`,
+After changing the seeder, recreate the database volume: `docker compose down -v` in `docker/api`, then `up -d --build`.
+
+Open http://localhost:9000/en/app (merchant app; switch shops at `/en/app/profile`), `/en/soundbox`, `/en/whatsapp`, `/en/console`,
 and http://localhost:9001/docs (API docs). Locally (no Docker) the API runs on 8000 and the app on 3000.
 
 ## Run locally
@@ -28,7 +31,7 @@ and http://localhost:9001/docs (API docs). Locally (no Docker) the API runs on 8
 ```powershell
 cd API
 python -m venv .venv; .\.venv\Scripts\Activate.ps1; pip install -r requirements.txt
-python -m seeding.seed --reset            # builds data/saakh.db
+python -m seeding.seed --reset            # builds data/saakh.db (10 merchants x 2 years, ~30 s, ~700 MB)
 uvicorn app.main:app --port 8000          # http://localhost:8000/docs
 pytest -q
 

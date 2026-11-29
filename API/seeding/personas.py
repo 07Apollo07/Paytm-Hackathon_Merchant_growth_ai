@@ -1,7 +1,9 @@
-"""The 50 merchants: Sunita and Raju in full detail, 48 more for the Paytm console.
+"""The merchant pool: Sunita, Raju, Gupta and Shinde (the demo story), then generated Pune shops.
 
-Segment split matches the console mock: entry-level 15, small 15, mid & large 8,
-online 7, omni-channel 5. All names, phones, MIDs and VPAs are synthetic.
+The full pool is 50 (entry-level 15, small 15, mid & large 8, online 7, omni-channel 5, as in
+the console mock). The seeder takes the first SEED_MERCHANTS (default 10); after the fixed four
+the generated shops rotate through the segments, so any first N covers every segment.
+All names, phones, MIDs and VPAs are synthetic.
 """
 
 from __future__ import annotations
