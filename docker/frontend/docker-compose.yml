@@ -1,0 +1,13 @@
+services:
+  saakh-frontend:
+    build: ../../frontend
+    container_name: saakh-frontend
+    restart: always
+    ports:
+      - "9000:3000"
+    environment:
+      SAAKH_API_URL: http://host.docker.internal:9001/api
+      SAAKH_MERCHANT_ID: sunita
+      SAAKH_WHATSAPP_MERCHANT_ID: raju
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

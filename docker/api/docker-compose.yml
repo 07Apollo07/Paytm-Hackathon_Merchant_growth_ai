@@ -4,10 +4,10 @@ services:
     container_name: saakh-api
     restart: always
     ports:
-      - "8000:8000"
+      - "9001:8000"
     environment:
       DEMO_MODE: "true"
-      PUBLIC_BASE_URL: http://localhost:8000
+      PUBLIC_BASE_URL: http://localhost:9001
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 10s

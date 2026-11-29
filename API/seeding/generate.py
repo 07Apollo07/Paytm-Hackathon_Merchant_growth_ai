@@ -552,7 +552,9 @@ class Gen:
             r.update(qty_on_hand=st["qty"], unit_cost_paise=paise(st["cost"]),
                      expiry_date=exp.isoformat() if exp else None, batch_no=st["batch_no"], updated_at=ts(NOW))
 
-        last30 = [self.daily_paytm.get((mid, D - timedelta(days=i)), [0, 0])[0] for i in range(1, 31)]
+        # net of refunds, i.e. exactly what Paytm settles (the API computes eligibility from settlements)
+        last30 = [self.daily_paytm.get((mid, D - timedelta(days=i)), [0, 0])[0]
+                  - self.daily_refunds.get((mid, D - timedelta(days=i)), 0) for i in range(1, 31)]
         self.report.update(sunita_mid=mid, sunita_shop_id=shop_id, sunita_avg_daily_paytm_paise=sum(last30) // 30,
                            expired_units=expired_units, khata_from_sales=khata_counts["sale"])
 

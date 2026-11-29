@@ -100,7 +100,9 @@
     "loanLabel": "Loans",
     "loanEligible_one": "Eligible for up to {amount} · {count} offer",
     "loanEligible_other": "Eligible for up to {amount} · {count} offers",
-    "loanNotYet": "Not eligible yet · see how to get there"
+    "loanNotYet": "Not eligible yet · see how to get there",
+    "reasonRent": "Rent is due",
+    "reorderLabelGeneric": "Reorder"
   },
   "stock": {
     "title": "Stock",
@@ -188,7 +190,9 @@
     "totalNote": "Estimate from your last bill prices. The distributor's bill is final.",
     "send": "Send to distributor",
     "sent": "Order sent to {distributor}",
-    "alreadySent": "This order went to {distributor}."
+    "alreadySent": "This order went to {distributor}.",
+    "titleGeneric": "Reorder",
+    "introGeneric": "Check the packs, then send."
   },
   "money": {
     "title": "Money",
@@ -345,10 +349,11 @@
     "callRequested": "Request noted. A Paytm person will call you.",
     "value": {
       "title": "Paytm this month",
-      "sales": "{amount} came in through your Soundbox",
+      "sales": "{amount} came in on Paytm this month",
       "payments": "{count} payments",
       "effect": "This raised your loan eligibility by {amount}"
-    }
+    },
+    "allGood": "Your Soundbox is working. Nothing to fix."
   },
   "soundbox": {
     "title": "Soundbox",
@@ -406,7 +411,11 @@
       "open_case": "Open case",
       "call_merchant": "Call merchant",
       "urgent": "Urgent",
-      "opened": "Case opened"
+      "opened": "Case opened",
+      "offerQuestion": "Asked about loan offers. Case summary ready.",
+      "offerQuestionAsked": "Asked: “{question}” Case summary ready.",
+      "deviceSilent": "Soundbox silent for {hours} hours.",
+      "fakePayment": "Reported a fake “paid” screen for {amount} at {time}. Case summary ready."
     },
     "safety": {
       "title": "AI safety",
@@ -424,7 +433,8 @@
         "masked": "Masked",
         "rejected": "Rejected, template used",
         "blocked": "Blocked"
-      }
+      },
+      "notRun": "Not run yet"
     }
   }
 }

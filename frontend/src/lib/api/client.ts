@@ -1,19 +1,22 @@
 import "server-only"
 
 import { connection } from "next/server"
-import type { DataSource, Envelope } from "@/types/api"
+import type { Envelope } from "@/types/api"
 
 /**
- * Server-side client for the FastAPI backend.
+ * Server-side client for the Saakh API (FastAPI). The browser never calls the API directly:
+ * pages fetch on the server, mutations go through Server Actions.
  *
- * - SAAKH_API_URL (server-only) points at the API. Unset → fixtures only.
- * - SAAKH_FIXTURE_FALLBACK=false turns off the offline fallback (use in staging to catch API bugs).
- * - The browser never calls the API directly: pages fetch on the server, mutations go through
- *   Server Actions. No API base URL, token or merchant id is exposed to client JS.
+ * - SAAKH_API_URL (required, server-only): e.g. http://localhost:8000/api
+ * - SAAKH_API_TIMEOUT_MS (optional): default 8000
  */
-const API_BASE_URL = process.env.SAAKH_API_URL?.replace(/\/+$/, "") || null
-const FIXTURE_FALLBACK = process.env.SAAKH_FIXTURE_FALLBACK !== "false"
-const TIMEOUT_MS = Number(process.env.SAAKH_API_TIMEOUT_MS ?? 4000)
+const TIMEOUT_MS = Number(process.env.SAAKH_API_TIMEOUT_MS ?? 8000)
+
+function baseUrl(): string {
+  const url = process.env.SAAKH_API_URL?.replace(/\/+$/, "")
+  if (!url) throw new ApiError("SAAKH_API_URL is not set", null)
+  return url
+}
 
 export class ApiError extends Error {
   constructor(
@@ -25,52 +28,36 @@ export class ApiError extends Error {
   }
 }
 
-function isEnvelope<T>(body: unknown): body is Envelope<T> {
-  return typeof body === "object" && body !== null && "data" in body && "source" in body
-}
-
-async function request<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<Envelope<T> | null> {
-  const res = await fetch(`${API_BASE_URL}${path}`, {
+async function request(method: "GET" | "POST", path: string, body?: unknown): Promise<Response> {
+  return fetch(`${baseUrl()}${path}`, {
     method,
-    headers: { Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
+    headers: { Accept: "application/json", ...(body !== undefined ? { "Content-Type": "application/json" } : {}) },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
     cache: "no-store",
     signal: AbortSignal.timeout(TIMEOUT_MS),
   })
-  if (res.status === 404) return null
-  if (!res.ok) throw new ApiError(`${method} ${path} → ${res.status}`, res.status)
-  const json: unknown = await res.json()
-  return isEnvelope<T>(json) ? json : { data: json as T, source: "local_mock" satisfies DataSource }
 }
 
 /**
  * GET a view. Money data must be fresh, so this always runs at request time
- * (wrap the caller in <Suspense> with a skeleton). Returns null on 404.
+ * (wrap the caller in <Suspense> with a skeleton). Returns null on 404; throws on other errors.
  */
-export async function apiGet<T>(path: string, fixture: () => T | null): Promise<Envelope<T> | null> {
+export async function apiGet<T>(path: string): Promise<Envelope<T> | null> {
   await connection()
-  if (API_BASE_URL) {
-    try {
-      return await request<T>("GET", path)
-    } catch (error) {
-      if (!FIXTURE_FALLBACK) throw error
-      console.warn(`[saakh] API unavailable for GET ${path}; serving fixtures.`, error)
-    }
-  }
-  const data = fixture()
-  return data === null ? null : { data, source: "fixture" }
+  const res = await request("GET", path)
+  if (res.status === 404) return null
+  if (!res.ok) throw new ApiError(`GET ${path} → ${res.status}`, res.status)
+  return (await res.json()) as Envelope<T>
 }
 
-/** POST a command. Falls back to the fixture mutation so the demo keeps working offline. */
-export async function apiPost(path: string, body: unknown, fixture: () => boolean): Promise<boolean> {
-  if (API_BASE_URL) {
-    try {
-      await request("POST", path, body)
-      return true
-    } catch (error) {
-      if (!FIXTURE_FALLBACK) throw error
-      console.warn(`[saakh] API unavailable for POST ${path}; using fixtures.`, error)
-    }
-  }
-  return fixture()
+export type PostOutcome = "ok" | "not_allowed" | "invalid" | "not_found"
+
+/** POST a command. 409 = a product rule said no; 422 = bad input; 404 = unknown id. */
+export async function apiPost(path: string, body: unknown = {}): Promise<PostOutcome> {
+  const res = await request("POST", path, body)
+  if (res.ok) return "ok"
+  if (res.status === 409) return "not_allowed"
+  if (res.status === 422) return "invalid"
+  if (res.status === 404) return "not_found"
+  throw new ApiError(`POST ${path} → ${res.status}`, res.status)
 }

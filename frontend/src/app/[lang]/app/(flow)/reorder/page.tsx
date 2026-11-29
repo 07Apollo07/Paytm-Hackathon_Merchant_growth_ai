@@ -36,9 +36,16 @@ async function Reorder() {
 
   return (
     <>
-      <PageHeader title={t("reorder.title", { festival: draft.festival })} backHref="/app" />
+      <PageHeader
+        title={draft.festival ? t("reorder.title", { festival: draft.festival }) : t("reorder.titleGeneric")}
+        backHref="/app"
+      />
       <div className="flex flex-col gap-3 px-4 pt-4">
-        <p className="text-body">{t("reorder.intro", { festival: draft.festival, days: draft.daysToFestival })}</p>
+        <p className="text-body">
+          {draft.festival && draft.daysToFestival !== null
+            ? t("reorder.intro", { festival: draft.festival, days: draft.daysToFestival })
+            : t("reorder.introGeneric")}
+        </p>
 
         <Card>
           <CardHeader>

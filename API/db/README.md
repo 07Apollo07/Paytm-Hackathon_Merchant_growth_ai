@@ -46,9 +46,13 @@ owns vs what we own, how IDs link), but where the two differ, `schema.sql` wins.
 | `backup_paytm_settlements` + `paytm_mid`; `backup_paytm_payment_links` + `link_url`; `backup_paytm_transactions` + `payer_hash` | Settlements per merchant; the link to send; win-back without raw VPAs |
 | `source` values `mcp` / `local_mock` (seeder used `mock`) | Matches the doc's CHECK |
 | Removed `CREATE INDEX idx_orders_merchant ON orders IF EXISTS;` | Invalid SQL; no `orders` table |
+| `reorder_drafts`: + `batch_id`, `festival` | One draft order = all rows with the same `batch_id` (the API's `draftId`) |
+| New `cash_sales_entries` | Cash sales the merchant adds by hand for the P&L (Paytm can't see cash) |
+| `backup_paytm_payment_links`: + `link_type`, `link_name`, `link_description`; `backup_paytm_subscriptions`: + `cust_id`, `max_amount_paise`, `start_date`, `expiry_date`; `backup_paytm_qr_codes`: + `qr_data`; `backup_paytm_orders`: + `cust_id` | Fields Paytm's Link, Subscription, QR and Initiate Transaction APIs return |
 
 ## Computed tables (left empty by the seeder)
 
 `daily_hisaab`, `pnl_snapshots`, `cash_flow_forecasts`, `credit_health`, `loan_offers`,
-`reorder_drafts` are filled by the API's engines from raw data, so every rupee on screen
-comes from code.
+`reorder_drafts` belong to the API's engines (`API/app/saakh/engines.py`). Today the API computes
+the views live and persists only what needs a stable id: `loan_offers` (one row per shop and lender,
+so a hand-off can be recorded) and `reorder_drafts` (the festival draft, created once per festival).

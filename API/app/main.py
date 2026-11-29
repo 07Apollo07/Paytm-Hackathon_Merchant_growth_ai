@@ -2,7 +2,7 @@
 
   /paytm/...        Paytm Payments API mock (real Paytm paths)       -> app/paytm_mock
   /mcp/paytm/       Paytm MCP server mock (24 tools, streamable HTTP) -> app/paytm_mcp.py
-  /api/...          Saakh API for the frontend                        (next)
+  /api/...          Saakh API for the frontend (contract: app/saakh/models.py)
   /mcp/saakh/       Saakh read tools for agents                       (next)
   /docs             OpenAPI docs
 
@@ -27,6 +27,7 @@ from .db import engine, scalar, tx
 from .paytm_mcp import mcp as paytm_mcp
 from .paytm_mock.envelope import PaytmError, fail
 from .paytm_mock.routes import router as paytm_router
+from .saakh.routes import router as saakh_router
 
 log = logging.getLogger("saakh")
 
@@ -66,8 +67,10 @@ async def paytm_error(_: Request, err: PaytmError):
     return JSONResponse(fail(err))  # HTTP 200 with a failure resultInfo, like Paytm
 
 
+app.include_router(saakh_router, prefix="/api")
 app.include_router(paytm_router, prefix="/paytm")
 app.mount("/mcp/paytm", paytm_mcp_app)
+
 
 class McpNoRedirect:
     """Serve /mcp/paytm and /mcp/paytm/ alike; MCP clients often don't follow a 307 on POST."""

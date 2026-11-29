@@ -257,6 +257,8 @@ CREATE TABLE fake_payment_alerts (
 
 CREATE TABLE reorder_drafts (
   id                     TEXT PRIMARY KEY,
+  batch_id               TEXT NOT NULL,                -- one draft order = all rows sharing a batch_id
+  festival               TEXT,                         -- e.g. Diwali, for festival drafts
   shop_id                TEXT NOT NULL REFERENCES shops(id),
   stock_item_id          TEXT NOT NULL REFERENCES stock_items(id),
   distributor_id         TEXT REFERENCES distributors(id),
@@ -285,6 +287,16 @@ CREATE TABLE pnl_snapshots (
   forecast_next_7d   TEXT,                             -- JSON
   created_at         TEXT NOT NULL,
   UNIQUE (shop_id, snapshot_date)
+);
+
+-- Cash sales the merchant adds by hand (Paytm can't see cash). The latest entry for a period is used.
+CREATE TABLE cash_sales_entries (
+  id           TEXT PRIMARY KEY,
+  shop_id      TEXT NOT NULL REFERENCES shops(id),
+  amount_paise INTEGER NOT NULL,
+  period_from  TEXT NOT NULL,
+  period_to    TEXT NOT NULL,
+  created_at   TEXT NOT NULL
 );
 
 CREATE TABLE cash_flow_forecasts (

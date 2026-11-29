@@ -1,17 +1,15 @@
 "use server"
 
 /**
- * Server Actions: the only way the merchant app changes anything.
+ * Server Actions: the only way the merchant app changes anything. Each one calls a Saakh API
+ * command (API/app/saakh/routes.py). The API enforces the product rules; inputs are checked
+ * here first so bad input never leaves the server.
  *
- * Product rules enforced here and on the API:
- * - Saakh never moves money. No action pays, refunds or books a loan. `handOffToLender`
- *   only records that the merchant chose to continue on the lender's own journey.
- * - Drafts (reminders, reorders, discount messages) go out only from an explicit merchant tap.
- * - Inputs are validated here; the API validates again.
+ * - Saakh never moves money. `handOffToLender` only records the merchant's choice.
+ * - Drafts (reminders, reorders, expiry offers) go out only from an explicit merchant tap.
  */
 import { refresh } from "next/cache"
-import * as mock from "@/lib/mock-api/views"
-import { apiPost } from "@/lib/api/client"
+import { apiPost, type PostOutcome } from "@/lib/api/client"
 import { MERCHANT_ID, WHATSAPP_MERCHANT_ID } from "@/lib/api/queries"
 
 export type ActionResult = { ok: true } | { ok: false; error: "invalid" | "not_allowed" | "unavailable" }
@@ -20,10 +18,11 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const isId = (v: unknown): v is string => typeof v === "string" && UUID_RE.test(v)
 const enc = encodeURIComponent
 
-async function run(post: () => Promise<boolean>): Promise<ActionResult> {
+async function run(post: () => Promise<PostOutcome>): Promise<ActionResult> {
   try {
-    const ok = await post()
-    if (!ok) return { ok: false, error: "not_allowed" }
+    const outcome = await post()
+    if (outcome === "invalid") return { ok: false, error: "invalid" }
+    if (outcome !== "ok") return { ok: false, error: "not_allowed" }
     refresh()
     return { ok: true }
   } catch (error) {
@@ -34,69 +33,56 @@ async function run(post: () => Promise<boolean>): Promise<ActionResult> {
 
 export async function confirmBill(billId: string, lineQty: Record<string, number>): Promise<ActionResult> {
   if (!isId(billId)) return { ok: false, error: "invalid" }
-  const clean: Record<string, number> = {}
+  const lines: Record<string, number> = {}
   for (const [lineId, qty] of Object.entries(lineQty)) {
-    if (typeof lineId !== "string" || lineId.length > 80) return { ok: false, error: "invalid" }
+    if (!isId(lineId)) return { ok: false, error: "invalid" }
     if (!Number.isInteger(qty) || qty < 0 || qty > 10_000) return { ok: false, error: "invalid" }
-    clean[lineId] = qty
+    lines[lineId] = qty
   }
-  return run(() =>
-    apiPost(`/bills/${enc(billId)}/confirm`, { lines: clean }, () => mock.confirmBill(billId, clean))
-  )
+  return run(() => apiPost(`/purchase-bills/${enc(billId)}/confirm`, { lines }))
 }
 
 export async function addKhataEntry(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
   const customerName = String(formData.get("customerName") ?? "").trim()
   const amount = Number(formData.get("amount"))
+  const source = formData.get("source") === "voice" ? "voice" : "tap"
   if (!customerName || customerName.length > 60) return { ok: false, error: "invalid" }
   if (!Number.isInteger(amount) || amount <= 0 || amount > 1_00_000) return { ok: false, error: "invalid" }
-  return run(() =>
-    apiPost(`/merchants/${enc(MERCHANT_ID)}/khata/entries`, { customerName, amount }, () =>
-      mock.addKhataEntry(customerName, amount)
-    )
-  )
+  return run(() => apiPost(`/merchants/${enc(MERCHANT_ID)}/khata/entries`, { customerName, amount, source }))
 }
 
 export async function sendKhataReminder(entryId: string): Promise<ActionResult> {
   if (!isId(entryId)) return { ok: false, error: "invalid" }
-  return run(() => apiPost(`/khata/${enc(entryId)}/reminders`, {}, () => mock.sendReminder(entryId)))
+  return run(() => apiPost(`/khata-entries/${enc(entryId)}/reminders`))
 }
 
 export async function sendReorderDraft(draftId: string): Promise<ActionResult> {
   if (!isId(draftId)) return { ok: false, error: "invalid" }
-  return run(() => apiPost(`/reorder-drafts/${enc(draftId)}/send`, {}, mock.sendReorder))
+  return run(() => apiPost(`/reorder-drafts/${enc(draftId)}/send`))
 }
 
 export async function sendExpiryOffer(stockItemId: string): Promise<ActionResult> {
   if (!isId(stockItemId)) return { ok: false, error: "invalid" }
-  return run(() =>
-    apiPost(`/stock/${enc(stockItemId)}/expiry-offer`, {}, () => mock.sendExpiryOffer(stockItemId))
-  )
+  return run(() => apiPost(`/stock-items/${enc(stockItemId)}/expiry-offer`))
 }
 
 export async function acknowledgeFakePayment(alertId: string): Promise<ActionResult> {
   if (!isId(alertId)) return { ok: false, error: "invalid" }
-  return run(() =>
-    apiPost(`/fake-payment-alerts/${enc(alertId)}/acknowledge`, {}, () => mock.acknowledgeFakePayment(alertId))
-  )
+  return run(() => apiPost(`/fake-payment-alerts/${enc(alertId)}/acknowledge`))
 }
 
 export async function recordCashSales(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
   const amount = Number(formData.get("amount"))
   if (!Number.isInteger(amount) || amount < 0 || amount > 1_00_00_000) return { ok: false, error: "invalid" }
-  return run(() =>
-    apiPost(`/merchants/${enc(MERCHANT_ID)}/cash-sales`, { amount }, () => mock.recordCashSales(amount))
-  )
+  return run(() => apiPost(`/merchants/${enc(MERCHANT_ID)}/cash-sales`, { amount }))
 }
 
 /** Records the hand-off only. The lender's own journey opens in a new tab; no money moves here. */
 export async function handOffToLender(offerId: string): Promise<ActionResult> {
   if (!isId(offerId)) return { ok: false, error: "invalid" }
-  return run(() => apiPost(`/offers/${enc(offerId)}/handoff`, {}, () => mock.recordHandoff(offerId)))
+  return run(() => apiPost(`/loan-offers/${enc(offerId)}/handoff`))
 }
 
 export async function turnOnEligibilityAlerts(): Promise<ActionResult> {
-  return run(() =>
-    apiPost(`/merchants/${enc(WHATSAPP_MERCHANT_ID)}/eligibility-alerts`, {}, mock.setRajuAlerts)
-  )
+  return run(() => apiPost(`/merchants/${enc(WHATSAPP_MERCHANT_ID)}/eligibility-alerts`))
 }

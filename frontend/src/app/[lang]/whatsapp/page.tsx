@@ -67,7 +67,7 @@ async function Thread() {
                 />
               ) : null
             }
-            const mine = m.from === "merchant"
+            const mine = m.sender === "merchant"
             return (
               <li
                 key={m.id}

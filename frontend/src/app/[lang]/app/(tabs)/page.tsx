@@ -81,7 +81,11 @@ async function Home() {
                 index={2}
                 href={`${app}/reorder`}
                 icon={PackageCheckIcon}
-                label={t("home.reorderLabel", { festival: cards.reorder.festival })}
+                label={
+                  cards.reorder.festival
+                    ? t("home.reorderLabel", { festival: cards.reorder.festival })
+                    : t("home.reorderLabelGeneric")
+                }
                 title={t("home.reorderTitle")}
                 detail={t("home.reorderFor", { distributor: cards.reorder.distributor })}
               />
@@ -98,7 +102,9 @@ async function Home() {
                   ? t("home.reasonRentBill")
                   : cards.forecast.reason === "bill"
                     ? t("home.reasonBill")
-                    : ""
+                    : cards.forecast.reason === "rent"
+                      ? t("home.reasonRent")
+                      : ""
               }
             />
           </div>

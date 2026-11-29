@@ -1,36 +1,59 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Paytm Saakh — merchant app (Next.js)
 
-## Getting Started
+Merchant app (`/[lang]/app`), Soundbox emulator (`/[lang]/soundbox`), WhatsApp simulator
+(`/[lang]/whatsapp`) and Paytm ops console (`/[lang]/console`). All data comes from the
+Saakh API; there are no fixtures in the frontend.
 
-First, run the development server:
+## Run
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm ci
+# .env.local
+#   SAAKH_API_URL=http://localhost:8000/api
+npm run dev                      # http://localhost:3000/en/app
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Docker: `cd ../docker/frontend && docker compose up -d --build` → http://localhost:9000 (expects the API on host port 9001).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Environment (server-only; never exposed to the browser)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Var | Default | Meaning |
+| --- | --- | --- |
+| `SAAKH_API_URL` | — (required) | Saakh API base, e.g. `http://localhost:8000/api` |
+| `SAAKH_MERCHANT_ID` | `sunita` | Merchant shown in the app, Soundbox and console links. UUID or API alias |
+| `SAAKH_WHATSAPP_MERCHANT_ID` | `raju` | Merchant in the WhatsApp simulator |
+| `SAAKH_API_TIMEOUT_MS` | `8000` | Per-request timeout |
 
-## Learn More
+## API contract
 
-To learn more about Next.js, take a look at the following resources:
+The backend owns it: `API/app/saakh/models.py` (OpenAPI at `http://localhost:8000/docs`).
+`src/types/api.ts` mirrors it — update that file when the API changes. Pages fetch on the
+server (`src/lib/api/queries.ts`); every change goes through a Server Action
+(`src/lib/actions.ts`) that calls an API command. A `409` from the API means a product rule
+said no (e.g. one reminder a week) and shows as "not allowed".
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Screen | GET |
+| --- | --- |
+| Home | `/merchants/{id}/home` |
+| Stock | `/merchants/{id}/stock` |
+| Bill review | `/purchase-bills/{billId}` |
+| Khata | `/merchants/{id}/khata` |
+| Reorder | `/merchants/{id}/reorder-draft` |
+| Money | `/merchants/{id}/money` |
+| Offers | `/merchants/{id}/offers` |
+| Device | `/merchants/{id}/device` |
+| Soundbox | `/merchants/{id}/soundbox` |
+| WhatsApp | `/merchants/{id}/whatsapp` |
+| Console | `/console?days=30` |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Action | POST |
+| --- | --- |
+| Confirm bill | `/purchase-bills/{billId}/confirm` `{lines: {lineId: qty}}` |
+| Add khata | `/merchants/{id}/khata/entries` `{customerName, amount, source}` |
+| Send reminder | `/khata-entries/{entryId}/reminders` |
+| Send reorder | `/reorder-drafts/{draftId}/send` |
+| Expiry offer | `/stock-items/{itemId}/expiry-offer` |
+| Acknowledge fake payment | `/fake-payment-alerts/{alertId}/acknowledge` |
+| Cash sales | `/merchants/{id}/cash-sales` `{amount}` |
+| Hand off to lender | `/loan-offers/{offerId}/handoff` |
+| Eligibility alerts | `/merchants/{id}/eligibility-alerts` |

@@ -1,20 +1,15 @@
 /**
- * Screen-level view models: the JSON the FastAPI backend returns to the merchant app.
- * The API joins local Postgres rows (src/types/schema.ts) with the Paytm side
- * (backup_paytm_* today, Paytm MCP later) and computes every rupee figure.
+ * Saakh API contract. Mirrors API/app/saakh/models.py — the backend owns it.
+ * When the backend changes, update this file to match (OpenAPI: <SAAKH_API_URL minus /api>/docs).
  *
- * Rules baked into these shapes:
- * - Money is `Numeric` and display-only. The frontend never adds, subtracts or rounds it.
- * - Copy is NOT in these payloads. The server sends a `kind` / key plus values; the frontend
- *   renders the localised template (so a rupee figure is never written by an LLM).
- * - `source` tells the UI whether to show the DemoChip.
- *
- * The endpoint for each view is listed in frontend/README.md ("API contract").
+ * - Money is a rupee string ("450.00"), display-only: never add, subtract or round it here.
+ * - No user-facing sentences come from the server except chat transcripts: it sends kinds and
+ *   values, the frontend renders localized templates.
+ * - Every response is wrapped as { data, source }.
  */
-import type { ISODate, ISODateTime, Numeric, PaytmSource, UUID } from "./schema"
+import type { ISODate, ISODateTime, Numeric, UUID } from "./schema"
 
-/** Where a payload came from. `fixture` = the frontend's own offline fallback. */
-export type DataSource = PaytmSource | "fixture"
+export type DataSource = "mcp" | "local_mock"
 
 export interface Envelope<T> {
   data: T
@@ -39,9 +34,22 @@ export interface ShopHeaderView {
   device: { state: DeviceState }
 }
 
+export interface MerchantSummary {
+  merchantId: UUID
+  /** Demo alias usable in place of merchantId ("sunita", "raju"). */
+  alias: string | null
+  merchantName: string
+  shopName: string
+  segment: string
+  deviceType: string
+  area: string
+  language: string
+}
+
 export interface FakePaymentAlertView {
   id: UUID
   amount: Numeric
+  claimedAt: ISODateTime
   alertTime: ISODateTime
   paytmOrderId: string | null
 }
@@ -52,14 +60,13 @@ export type EligibilityView =
       upTo: Numeric
       lendersChecked: number
       offersMatched: number
-      /** Next eligibility level, for the meter. */
       nextLevel: Numeric | null
-      /** 0–100: position of today's limit between 0 and the next level. */
+      /** 0–100: today's limit as a share of the next level. */
       meterPct: number
     }
   | {
       status: "not_eligible_yet"
-      reason: { kind: "history_months"; have: number; need: number } | { kind: "low_digital_share" }
+      reason: { kind: "history_months"; have: number; need: number } | { kind: "low_daily_sales"; need: Numeric }
       checkAgainOn: ISODate | null
     }
 
@@ -69,6 +76,7 @@ export interface GrowNudgeView {
   weeks: number
   /** 0–100 progress towards the target. */
   progressPct: number
+  estimate: boolean
 }
 
 // ---------------------------------------------------------------------------
@@ -90,27 +98,30 @@ export interface HomeView {
   cards: {
     billToReview: { billId: UUID; distributor: string; flag: "price_rise" | "missed_scheme" | null } | null
     khata: { totalOwed: Numeric; customers: number }
-    reorder: { draftId: UUID; distributor: string; festival: string } | null
-    forecast: { tightWeek: boolean; reason: "rent_and_bill" | "bill" | null }
+    reorder: { draftId: UUID; distributor: string; festival: string | null } | null
+    forecast: { tightWeek: boolean; reason: "rent_and_bill" | "rent" | "bill" | null }
   }
   loan: EligibilityView
 }
 
 // ---------------------------------------------------------------------------
-// Stock + bills
+// Stock + purchase bills
 // ---------------------------------------------------------------------------
 
 export interface StockItemView {
   id: UUID
   name: string
   category: string | null
+  unit: string
   qtyOnHand: number
   reorderLevel: number
   lowStock: boolean
-  /** Days to expiry, if known (GS1 DataMatrix, photo read or merchant entry). */
+  /** Units on distributor bills awaiting review. */
+  arrivingQty: number
+  /** Days to expiry, if known. */
   expiresInDays: number | null
-  /** True right after a confirmed bill changed this row. */
-  changed?: boolean
+  /** Changed by the bill confirmed in the last 15 minutes. */
+  changed: boolean
 }
 
 export interface ExpiringItemView {
@@ -131,19 +142,24 @@ export interface StockView {
 export interface BillLineView {
   id: string
   name: string
-  qty: number | null
-  unitCost: Numeric | null
+  qty: number
+  freeQty: number
+  unitCost: Numeric
+  lineTotal: Numeric
   unclear: boolean
+  unclearReason: string | null
 }
 
 export type BillFlagView =
-  | { kind: "price_rise"; item: string; deltaPerUnit: Numeric; unit: string }
+  | { kind: "price_rise"; item: string; deltaPerUnit: Numeric; previousUnitCost: Numeric; unit: string }
   | { kind: "missed_scheme"; item: string; scheme: string; missingQty: number }
 
 export interface BillReviewView {
   billId: UUID
   distributor: string
+  billNo: string | null
   billDate: ISODate
+  total: Numeric
   photoUrl: string | null
   lines: BillLineView[]
   flags: BillFlagView[]
@@ -188,14 +204,15 @@ export interface ReorderLineView {
   name: string
   packSize: string
   packs: number
+  units: number
   estCost: Numeric
 }
 
 export interface ReorderView {
   draftId: UUID
-  festival: string
-  daysToFestival: number
-  distributor: { name: string; vpa: string; vpaValid: boolean }
+  festival: string | null
+  daysToFestival: number | null
+  distributor: { name: string; vpa: string | null; vpaValid: boolean }
   lines: ReorderLineView[]
   estimatedTotal: Numeric
   status: "pending" | "sent"
@@ -215,7 +232,6 @@ export interface CashFlowDayView {
 }
 
 export interface PnlView {
-  /** e.g. last 30 days. */
   fromDate: ISODate
   toDate: ISODate
   revenueIn: Numeric
@@ -254,21 +270,19 @@ export interface OfferView {
   /** 1 */ lender: string
   /** 2 */ amount: Numeric
   /** 3 */ term: { value: number; unit: "days" | "months" }
-  /** 4 */ apr: Numeric
+  /** 4 — percent, e.g. "24.00" */ apr: string
   /** 5 */ repayment: { amount: Numeric; per: "day" | "week" | "month" }
   /** 6 — lender's own wording. */ penalCharges: string
   /** 7 */ kfsUrl: string
   /** Lending partner's own journey. Saakh only hands off. */
   handoffUrl: string
-  borrowingCheck: { flag: boolean; sharePctOfDailyIncome: number } | null
+  status: "matching" | "viewing" | "handed_off"
+  borrowingCheck: { flag: boolean; sharePctOfDailyIncome: number }
 }
 
 export interface UnmatchedLenderView {
   lender: string
-  reason:
-    | { kind: "months_on_paytm"; need: number; have: number }
-    | { kind: "min_daily_sales"; need: Numeric }
-    | { kind: "category_not_served" }
+  reason: { kind: "months_on_paytm"; need: number; have: number } | { kind: "min_daily_sales"; need: Numeric }
 }
 
 export interface OffersView {
@@ -295,8 +309,15 @@ export interface DeviceView {
     lastPaymentAnnounced: { amount: Numeric; at: ISODateTime } | null
     ticketId: string | null
   }
+  /** Empty when the device is fine. */
   fixSteps: ("charge" | "volume_up" | "move_near_window" | "restart")[]
-  valueReport: { month: string; digitalSales: Numeric; payments: number; eligibilityEffect: Numeric | null }
+  valueReport: {
+    month: string
+    digitalSales: Numeric
+    payments: number
+    deviceFee: Numeric | null
+    eligibilityEffect: Numeric | null
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -305,7 +326,7 @@ export interface DeviceView {
 
 export interface SoundboxEventView {
   id: UUID
-  type: "payment_received" | "fake_payment" | "morning_brief" | "low_battery"
+  type: "payment_received" | "fake_payment" | "low_battery"
   amount: Numeric | null
   at: ISODateTime
 }
@@ -317,9 +338,9 @@ export interface SoundboxView {
 }
 
 export type ChatMessageView =
-  | { id: string; from: "merchant" | "saakh"; kind: "text"; text: string }
-  | { id: string; from: "merchant" | "saakh"; kind: "voice"; durationSec: number; transcript: string }
-  | { id: string; from: "saakh"; kind: "eligibility"; eligibility: EligibilityView }
+  | { id: string; sender: "merchant" | "saakh"; kind: "text"; text: string }
+  | { id: string; sender: "merchant" | "saakh"; kind: "voice"; durationSec: number; transcript: string }
+  | { id: string; sender: "saakh"; kind: "eligibility"; eligibility: EligibilityView }
 
 export interface WhatsAppView {
   merchant: { name: string; kind: string; area: string }
@@ -333,6 +354,15 @@ export interface WhatsAppView {
 // Ops console (Paytm's side)
 // ---------------------------------------------------------------------------
 
+export type ConsoleCaseView =
+  | { id: UUID; shopName: string; area: string; kind: "offer_question"; detail: { question: string | null };
+      action: "open_case" | "call_merchant"; urgent: boolean }
+  | { id: UUID; shopName: string; area: string; kind: "device_silent";
+      detail: { hours: number; deviceType: string; ticketId: string | null };
+      action: "open_case" | "call_merchant"; urgent: boolean }
+  | { id: UUID; shopName: string; area: string; kind: "fake_payment"; detail: { amount: Numeric; at: ISODateTime };
+      action: "open_case" | "call_merchant"; urgent: boolean }
+
 export interface ConsoleView {
   periodDays: number
   kpis: {
@@ -340,30 +370,26 @@ export interface ConsoleView {
     segments: number
     khataRecovered: Numeric
     billAlertsPct: number
+    devicesSilent: number
     devicesRevivedPct: number
-    offersHandedOffDeltaPts: number
+    offersHandedOff: number
   }
   segments: {
+    segment: string
     name: string
     device: string
     merchants: number
     avgDailySales: Numeric
-    digitalSharePct: number
+    /** Null where Saakh has no cash data for the segment. */
+    digitalSharePct: number | null
     offersViewed: number
   }[]
-  cases: {
-    id: UUID
-    shopName: string
-    area: string
-    kind: "offer_question" | "device_silent" | "fake_payment"
-    summary: string
-    action: "open_case" | "call_merchant"
-    urgent: boolean
-  }[]
+  cases: ConsoleCaseView[]
   safety: {
     guardrailActions: number
     inventedNumbersCaught: number
-    evalPassRatePct: number
+    /** Null until evals have run. */
+    evalPassRatePct: number | null
     mcpToolCalls: number
     events: { id: string; text: string; outcome: "masked" | "rejected" | "blocked" }[]
   }

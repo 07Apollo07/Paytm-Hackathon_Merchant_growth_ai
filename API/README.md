@@ -6,7 +6,7 @@ One FastAPI app, one container:
 | --- | --- |
 | `/paytm/...` | **Paytm Payments API mock.** Same paths and `{head, body}` envelope as [Paytm's API docs](https://www.paytmpayments.com/docs/api/initiate-transaction-api), backed by the `backup_paytm_*` tables. No checksum is verified. |
 | `/mcp/paytm` | **Paytm MCP server mock.** The 24 tools of [Paytm's MCP server](https://www.paytmpayments.com/docs/mcp-server-overview), streamable HTTP. |
-| `/api/...` | Saakh API for the frontend (next) |
+| `/api/...` | **Saakh API** for the frontend: one GET per screen plus action POSTs. Contract: `app/saakh/models.py`; endpoint table in `frontend/README.md`. Responses are `{data, source}`; money is a rupee string. |
 | `/mcp/saakh` | Saakh tools for the agents (next) |
 | `/docs` | OpenAPI docs for everything above |
 | `/health`, `POST /demo/reset` | Status; rebuild the database and restart the demo clock |
@@ -22,7 +22,7 @@ uvicorn app.main:app --reload           # http://localhost:8000/docs
 pytest -q                               # tests run on a throwaway copy of the database
 ```
 
-Docker (from the repo root): `cd docker/api; docker compose up -d --build` → http://localhost:8000.
+Docker (from the repo root): `cd docker/api; docker compose up -d --build` → http://localhost:9001 (container port 8000).
 The database lives in the `api_data` volume and is seeded on first start (~10 s).
 
 ## Settings (env)
@@ -71,7 +71,7 @@ customer opens from WhatsApp, with a demo Pay button).
 
 ## Paytm MCP mock
 
-`http://<host>:8000/mcp/paytm` (streamable HTTP, stateless, JSON responses). 24 tools:
+`http://<host>:9001/mcp/paytm` in Docker, `:8000` when run locally (streamable HTTP, stateless, JSON responses). 24 tools:
 `initiate_transaction`, `process_transaction`, `fetch_order_status`, `fetch_order_by_transaction_id`,
 `fetch_all_orders`, `export_orders_xlsx`, `fetch_payment_options`, `fetch_card_bin_details`,
 `fetch_payment_convenience_fee`, `validate_vpa`, `initiate_refund`, `fetch_refund_status`,
@@ -86,7 +86,7 @@ LiteLLM (`config.yaml`; check the key names against your LiteLLM version):
 ```yaml
 mcp_servers:
   paytm:
-    url: "http://<api-host>:8000/mcp/paytm"
+    url: "http://<api-host>:9001/mcp/paytm"
     transport: "http"
 ```
 
@@ -94,11 +94,13 @@ mcp_servers:
 
 ```
 app/main.py           app, MCP mounts, /health, /demo/reset
+app/saakh/            models.py (contract), routes.py (/api), engines.py (eligibility, offers, cash flow,
+                      P&L, festival reorder, expiry, credit health), core.py (lookup, Paytm totals, events)
 app/config.py         env settings        app/clock.py   demo clock (IST)
 app/db.py             SQLite via SQLAlchemy Core (plain SQL)
 app/paytm_mock/       envelope.py (head/body, amounts), service.py (logic), routes.py (paths)
 app/paytm_client.py   async client for the Paytm API (mock now, real later)
 app/paytm_mcp.py      the 24 MCP tools, calling paytm_client
 db/schema.sql         canonical schema         seeding/   synthetic data
-tests/                pytest (mock APIs + MCP over HTTP)
+tests/                pytest (Paytm mock, Paytm MCP over HTTP, Saakh API views + actions)
 ```

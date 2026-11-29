@@ -42,8 +42,6 @@ function unmatchedText(u: UnmatchedLenderView, t: TFunction) {
       return t("offers.reason.months_on_paytm", { lender: u.lender, need: u.reason.need, have: u.reason.have })
     case "min_daily_sales":
       return t("offers.reason.min_daily_sales", { lender: u.lender, amount: formatINR(u.reason.need) })
-    case "category_not_served":
-      return t("offers.reason.category_not_served", { lender: u.lender })
   }
 }
 

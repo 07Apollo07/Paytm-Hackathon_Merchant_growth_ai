@@ -94,11 +94,15 @@ async function Device() {
             <CardTitle>{t("device.fixTitle")}</CardTitle>
           </CardHeader>
           <CardContent>
-            <ol className="flex list-decimal flex-col gap-2 pl-5">
-              {steps.map((step) => (
-                <li key={step}>{step}</li>
-              ))}
-            </ol>
+            {steps.length > 0 ? (
+              <ol className="flex list-decimal flex-col gap-2 pl-5">
+                {steps.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
+            ) : (
+              <p>{t("device.allGood")}</p>
+            )}
           </CardContent>
         </Card>
 
@@ -122,7 +126,9 @@ async function Device() {
       </div>
 
       <StickyActionBar>
-        <SpeakButton lines={steps} label={t("device.fixNow")} variant="accent" className="h-12 flex-1" />
+        {steps.length > 0 && (
+          <SpeakButton lines={steps} label={t("device.fixNow")} variant="accent" className="h-12 flex-1" />
+        )}
         <CallMeButton />
       </StickyActionBar>
     </>

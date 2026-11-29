@@ -9,9 +9,12 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/componen
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { getConsole } from "@/lib/api/queries"
-import { formatINR } from "@/lib/format"
+import { formatINR, formatTime } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { getI18n } from "@/i18n/server"
+import type { Locale } from "@/i18n/config"
+import type { TFunction } from "@/i18n/translate"
+import type { ConsoleCaseView } from "@/types/api"
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n()
@@ -22,6 +25,18 @@ export async function generateMetadata(): Promise<Metadata> {
  * Paytm ops console (DESIGN.md §11): KPI row → by-segment table → needs-a-person list →
  * AI safety panel. Fluid up to 1280px; the side panel stacks under the table on phones.
  */
+/** The server sends case values; the wording is ours. */
+function caseText(c: ConsoleCaseView, t: TFunction, locale: Locale) {
+  switch (c.kind) {
+    case "offer_question":
+      return c.detail.question ? t("console.cases.offerQuestionAsked", { question: c.detail.question }) : t("console.cases.offerQuestion")
+    case "device_silent":
+      return t("console.cases.deviceSilent", { hours: c.detail.hours })
+    case "fake_payment":
+      return t("console.cases.fakePayment", { amount: formatINR(c.detail.amount), time: formatTime(c.detail.at, locale) })
+  }
+}
+
 export default function ConsolePage() {
   return (
     <Suspense fallback={<ConsoleSkeleton />}>
@@ -31,7 +46,7 @@ export default function ConsolePage() {
 }
 
 async function Console() {
-  const [res, { t }] = await Promise.all([getConsole(), getI18n()])
+  const [res, { t, locale }] = await Promise.all([getConsole(), getI18n()])
   if (!res) return <ErrorState message={t("errors.generic")} />
   const { data } = res
   const k = data.kpis
@@ -41,13 +56,13 @@ async function Console() {
     { label: t("console.kpis.khata"), value: <KpiNumber value={Number(k.khataRecovered)} kind="inr" />, sub: t("console.kpis.khataSub") },
     { label: t("console.kpis.billAlerts"), value: t("console.kpis.pct", { value: k.billAlertsPct }), sub: t("console.kpis.billAlertsSub") },
     { label: t("console.kpis.devices"), value: t("console.kpis.pct", { value: k.devicesRevivedPct }), sub: t("console.kpis.devicesSub") },
-    { label: t("console.kpis.offers"), value: t("console.kpis.pts", { value: k.offersHandedOffDeltaPts }), sub: t("console.kpis.offersSub") },
+    { label: t("console.kpis.offers"), value: <KpiNumber value={k.offersHandedOff} kind="count" />, sub: t("console.kpis.offersSub") },
   ]
   const s = data.safety
   const safetyTiles = [
     { label: t("console.safety.guardrails"), value: s.guardrailActions, sub: t("console.safety.guardrailsSub") },
     { label: t("console.safety.numbers"), value: s.inventedNumbersCaught, sub: t("console.safety.numbersSub") },
-    { label: t("console.safety.evals"), value: t("console.kpis.pct", { value: s.evalPassRatePct }), sub: t("console.safety.evalsSub") },
+    { label: t("console.safety.evals"), value: s.evalPassRatePct === null ? t("console.safety.notRun") : t("console.kpis.pct", { value: s.evalPassRatePct }), sub: t("console.safety.evalsSub") },
     { label: t("console.safety.mcp"), value: s.mcpToolCalls, sub: t("console.safety.mcpSub") },
   ]
   const outcomeVariant = { masked: "success", rejected: "warning", blocked: "danger" } as const
@@ -72,7 +87,7 @@ async function Console() {
               filename="saakh-segments.csv"
               rows={[
                 [sg("segment"), sg("device"), sg("merchants"), sg("avgSales"), sg("digitalShare"), sg("offersViewed")],
-                ...data.segments.map((r) => [r.name, r.device, String(r.merchants), formatINR(r.avgDailySales), `${r.digitalSharePct}%`, String(r.offersViewed)]),
+                ...data.segments.map((r) => [r.name, r.device, String(r.merchants), formatINR(r.avgDailySales), r.digitalSharePct === null ? "—" : `${r.digitalSharePct}%`, String(r.offersViewed)]),
               ]}
             />
           </div>
@@ -120,7 +135,7 @@ async function Console() {
                       <TableCell>{row.device}</TableCell>
                       <TableCell className="text-right">{row.merchants}</TableCell>
                       <TableCell className="text-right">{formatINR(row.avgDailySales)}</TableCell>
-                      <TableCell className="text-right">{row.digitalSharePct}%</TableCell>
+                      <TableCell className="text-right">{row.digitalSharePct === null ? "—" : `${row.digitalSharePct}%`}</TableCell>
                       <TableCell className="text-right">{row.offersViewed}</TableCell>
                     </TableRow>
                   ))}
@@ -146,7 +161,7 @@ async function Console() {
                       </h3>
                       {c.urgent && <Badge variant="warning">{t("console.cases.urgent")}</Badge>}
                     </div>
-                    <p className="mt-1 text-small">{c.summary}</p>
+                    <p className="mt-1 text-small">{caseText(c, t, locale)}</p>
                     <CaseButton
                       label={t(`console.cases.${c.action}`)}
                       shopName={c.shopName}

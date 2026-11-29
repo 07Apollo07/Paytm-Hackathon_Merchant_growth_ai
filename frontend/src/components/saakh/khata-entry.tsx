@@ -43,6 +43,7 @@ export function KhataEntry() {
   const [amount, setAmount] = useState("")
   const [listening, setListening] = useState(false)
   const [voiceNote, setVoiceNote] = useState<string | null>(null)
+  const [byVoice, setByVoice] = useState(false)
   const recognition = useRef<Recognition | null>(null)
   const [, formAction, pending] = useActionState<ActionResult | null, FormData>(async (prev, formData) => {
     const result = await addKhataEntry(prev, formData)
@@ -51,6 +52,7 @@ export function KhataEntry() {
       setName("")
       setAmount("")
       setVoiceNote(null)
+      setByVoice(false)
     } else {
       toast.error(result.error === "invalid" ? t("errors.invalid") : t("errors.action"))
     }
@@ -72,6 +74,7 @@ export function KhataEntry() {
       if (parsed) {
         setName(parsed.name)
         setAmount(String(parsed.amount))
+        setByVoice(true)
         setVoiceNote(null)
       } else {
         setVoiceNote(t("khata.voiceUnclear"))
@@ -107,6 +110,7 @@ export function KhataEntry() {
       </p>
 
       <form action={formAction} className="mt-1">
+        <input type="hidden" name="source" value={byVoice ? "voice" : "tap"} />
         <FieldGroup className="gap-3">
           <Field>
             <FieldLabel htmlFor="khata-name">{t("khata.customer")}</FieldLabel>
